@@ -4,7 +4,12 @@ from uuid import uuid4
 
 import pytest
 from app.core.errors import PaymentError
-from app.services.sales import SaleLine, SalePayment, create_pos_sale
+from app.services.sales import (
+    SaleLine,
+    SalePayment,
+    calculate_line_amounts,
+    create_pos_sale,
+)
 
 
 @pytest.mark.asyncio
@@ -21,3 +26,28 @@ async def test_pos_sale_rejects_overpayment_before_transaction():
             payments=[SalePayment(method="cash", amount=Decimal("101"))],
         )
     session.begin.assert_not_called()
+
+
+
+@pytest.mark.parametrize(
+    ("unit_price", "quantity", "expected"),
+    [
+        ("10.00", "1.000", "10.00"),
+        ("1.00", "1.005", "1.01"),
+        ("1.00", "1.015", "1.02"),
+    ],
+)
+def test_pos_line_subtotal_uses_half_up_currency_rounding(unit_price, quantity, expected):
+    subtotal, total = calculate_line_amounts(
+        Decimal(unit_price), Decimal(quantity), Decimal("0.00"), Decimal("0.00")
+    )
+    assert subtotal == Decimal(expected)
+    assert total == Decimal(expected)
+
+
+def test_pos_line_total_applies_discount_and_tax_after_subtotal_rounding():
+    subtotal, total = calculate_line_amounts(
+        Decimal("10.00"), Decimal("1.005"), Decimal("0.05"), Decimal("0.02")
+    )
+    assert subtotal == Decimal("10.05")
+    assert total == Decimal("10.02")
