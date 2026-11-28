@@ -4,7 +4,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from uuid import UUID, uuid4
 
 from sqlalchemy import func, select
@@ -16,6 +16,26 @@ from app.models.erp import Customer, Invoice, InvoiceItem, Payment, Product, War
 from app.models.identity import Branch
 from app.services.inventory import adjust_stock
 from app.services.orchestration import OperationService
+
+
+MONEY_QUANTUM = Decimal("0.01")
+
+
+def round_money(value: Decimal) -> Decimal:
+    """Round ledger money to two decimals using commercial half-up rounding."""
+    return value.quantize(MONEY_QUANTUM, rounding=ROUND_HALF_UP)
+
+
+def calculate_line_amounts(
+    unit_price: Decimal,
+    quantity: Decimal,
+    discount: Decimal,
+    tax: Decimal,
+) -> tuple[Decimal, Decimal]:
+    """Return (rounded line subtotal, rounded line total) for POS persistence."""
+    line_subtotal = round_money(unit_price * quantity)
+    line_total = round_money(line_subtotal - discount + tax)
+    return line_subtotal, line_total
 
 
 async def _find_idempotent_invoice(
@@ -185,11 +205,13 @@ async def create_pos_sale(
     if all(line.unit_price is not None for line in lines):
         requested_total = sum(
             (
-                line.unit_price * line.quantity - line.discount + line.tax
+                calculate_line_amounts(
+                    line.unit_price, line.quantity, line.discount, line.tax
+                )[1]
                 for line in lines
                 if line.unit_price is not None
             ),
-            Decimal("0"),
+            Decimal("0.00"),
         )
         requested_paid = sum((payment.amount for payment in payments), Decimal("0"))
         if requested_total >= 0 and requested_paid > requested_total:
@@ -272,8 +294,9 @@ async def create_pos_sale(
             price = product.sale_price if line.unit_price is None else line.unit_price
             if price < 0:
                 raise SaleValidationError("Unit price cannot be negative")
-            line_subtotal = price * line.quantity
-            line_total = line_subtotal - line.discount + line.tax
+            line_subtotal, line_total = calculate_line_amounts(
+                price, line.quantity, line.discount, line.tax
+            )
             if line.discount > line_subtotal or line_total < 0:
                 raise SaleValidationError("Invalid line discount/tax")
             subtotal += line_subtotal
@@ -281,7 +304,7 @@ async def create_pos_sale(
             tax_total += line.tax
             prepared.append((line, price, line_total))
 
-        total = subtotal - discount_total + tax_total
+        total = sum((item[2] for item in prepared), Decimal("0.00"))
         paid = sum((payment.amount for payment in payments), Decimal("0"))
         if paid > total:
             raise PaymentError("Overpayment is not allowed")
