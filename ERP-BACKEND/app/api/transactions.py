@@ -19,9 +19,7 @@ _store: TransactionStore | None = None
 _store_lock = threading.Lock()
 
 
-_LOCAL_JOURNAL_ENVIRONMENTS = frozenset(
-    {"development", "dev", "standalone", "test", "testing"}
-)
+_LOCAL_JOURNAL_ENVIRONMENTS = frozenset({"development", "dev", "standalone", "test", "testing"})
 
 
 def _require_local_journal_environment() -> None:
