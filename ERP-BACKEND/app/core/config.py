@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     secret_key: SecretStr = SecretStr("development-only-change-me")
     app_name: str = "ERP03 API"
     version: str = "1.1.0"
-    environment: str = "development"
+    environment: str = "unknown"
     log_level: str = "INFO"
     cors_origins: str = "http://localhost:3000,http://localhost:5173"
     database_url: str = Field(default="sqlite+aiosqlite:////app/.local/erp03.sqlite3")
