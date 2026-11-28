@@ -382,3 +382,31 @@ def test_production_disables_local_sqlite_transaction_journal(monkeypatch):
 
     assert exc.value.status_code == 503
     assert exc.value.detail["code"] == "TRANSACTION_JOURNAL_UNAVAILABLE"
+
+
+@pytest.mark.parametrize(
+    "environment",
+    ["", "unknown", "typo", "staging", "production", "prod"],
+)
+def test_local_transaction_journal_fails_closed_for_unapproved_environments(
+    monkeypatch, environment
+):
+    monkeypatch.setattr(settings, "environment", environment)
+
+    with pytest.raises(HTTPException) as exc:
+        get_store()
+
+    assert exc.value.status_code == 503
+    assert exc.value.detail["code"] == "TRANSACTION_JOURNAL_UNAVAILABLE"
+
+
+@pytest.mark.parametrize(
+    "environment",
+    ["development", "dev", "standalone", "test", "testing"],
+)
+def test_local_transaction_journal_is_available_only_for_explicit_local_modes(
+    monkeypatch, environment, tmp_path
+):
+    monkeypatch.setattr(settings, "environment", environment)
+    store = reset_store(str(tmp_path / "local-journal.sqlite3"))
+    assert isinstance(store, TransactionStore)
