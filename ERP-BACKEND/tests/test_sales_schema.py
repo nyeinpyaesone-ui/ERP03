@@ -4,6 +4,8 @@ from decimal import Decimal
 from uuid import UUID
 
 import pytest
+from pydantic import ValidationError
+
 from app.schemas.sales import SaleLineRequest, SalePaymentRequest
 from pydantic import ValidationError
 
