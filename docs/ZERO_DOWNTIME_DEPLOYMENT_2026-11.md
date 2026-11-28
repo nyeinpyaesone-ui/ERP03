@@ -145,7 +145,7 @@ Redis backs distributed rate limiting, not the domain transaction ledger. The ba
 
 ### 8.1 SQLite journal is not horizontally safe in the current deployment
 
-`TransactionStore` uses SQLite WAL mode, thread/process-local application locking and a file under `/app/.local`. The backend Deployment mounts `erp-data-pvc` with `ReadWriteOnce`; production runs three replicas and can scale to ten. This topology does not provide a reliable shared write path across nodes.
+`TransactionStore` uses SQLite WAL mode, thread/process-local application locking and a file under `/app/.local`. Before this change, the backend Deployment mounted `erp-data-pvc` with `ReadWriteOnce`; production ran three replicas and could scale to ten. This topology did not provide a reliable shared write path across nodes.
 
 Required remediation:
 1. Implement a PostgreSQL-backed journal table with tenant-scoped unique idempotency keys and database-enforced uniqueness.
