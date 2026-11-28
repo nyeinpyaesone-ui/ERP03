@@ -3,8 +3,8 @@
 from decimal import Decimal
 from uuid import UUID
 
-import pytest
 from pydantic import ValidationError
+import pytest
 
 from app.schemas.sales import SaleLineRequest, SalePaymentRequest
 
