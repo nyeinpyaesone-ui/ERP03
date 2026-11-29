@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
+from pydantic import ValidationError
 from app.core.config import Settings
 from app.core.errors import ConflictError
 from app.db.session import SessionFactory
@@ -619,3 +620,12 @@ def test_operation_worker_uses_a_bounded_database_pool():
 
     assert settings.db_pool_size == 2
     assert settings.db_max_overflow == 2
+
+
+def test_worker_heartbeat_must_precede_stale_lease_timeout():
+    with pytest.raises(ValidationError, match="HEARTBEAT_SECONDS must be less than"):
+        Settings(
+            _env_file=None,
+            operation_worker_heartbeat_seconds=30,
+            operation_worker_stale_seconds=30,
+        )
