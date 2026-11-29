@@ -16,6 +16,7 @@ from app.models.erp import Customer, Invoice, InvoiceItem, Payment, Product, War
 from app.models.identity import Branch
 from app.services.inventory import adjust_stock
 
+
 def round_money(value: Decimal) -> Decimal:
     """Round ledger money to two decimals using commercial half-up rounding."""
     return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
@@ -191,9 +192,7 @@ async def create_pos_sale(
     if all(line.unit_price is not None for line in lines):
         requested_total = sum(
             (
-                calculate_line_amounts(
-                    line.unit_price, line.quantity, line.discount, line.tax
-                )[1]
+                calculate_line_amounts(line.unit_price, line.quantity, line.discount, line.tax)[1]
                 for line in lines
                 if line.unit_price is not None
             ),

@@ -365,7 +365,6 @@ async def test_pos_sale_idempotency_replays_same_invoice_without_double_stock():
         assert balance.quantity == Decimal("3")
 
 
-
 @pytest.mark.asyncio
 async def test_pos_sale_persists_line_level_half_up_rounding():
     business, branch, warehouse, _user = await _bootstrap("ROUNDING")
@@ -414,9 +413,7 @@ async def test_pos_sale_persists_line_level_half_up_rounding():
         item = await session.scalar(
             select(InvoiceItem).where(InvoiceItem.invoice_id == sale.invoice_id)
         )
-        payment = await session.scalar(
-            select(Payment).where(Payment.invoice_id == sale.invoice_id)
-        )
+        payment = await session.scalar(select(Payment).where(Payment.invoice_id == sale.invoice_id))
         balance = await session.scalar(
             select(StockBalance).where(
                 StockBalance.warehouse_id == warehouse.id,

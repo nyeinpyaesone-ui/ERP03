@@ -28,7 +28,6 @@ async def test_pos_sale_rejects_overpayment_before_transaction():
     session.begin.assert_not_called()
 
 
-
 @pytest.mark.parametrize(
     ("unit_price", "quantity", "expected"),
     [
