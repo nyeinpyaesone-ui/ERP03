@@ -110,8 +110,13 @@ class DockerPublishWorkflowTests(unittest.TestCase):
         step = self.named_step("Verify published backend manifest architectures")
         self.assertEqual(step["if"], "github.event_name != 'pull_request'")
         command = step["run"]
-        self.assertIn("linux/amd64", command)
-        self.assertIn("linux/arm64", command)
+        # The manifest check uses `docker buildx imagetools inspect --raw` plus
+        # jq, so both architectures appear as jq predicates rather than as
+        # "linux/<arch>" platform strings.
+        self.assertIn('.os == "linux"', command)
+        self.assertIn('.architecture == "amd64"', command)
+        self.assertIn('.architecture == "arm64"', command)
+        self.assertIn("length == 2", command)
         self.assertIn("DIGEST", step["env"])
 
     def test_published_digest_is_signed_and_signature_verified(self):
