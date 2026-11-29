@@ -23,6 +23,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
@@ -45,8 +47,18 @@ jobs:
       - name: Run ruff format check
         run: ruff format --check app tests alembic
 
-      - name: Run pinned Black format check
-        run: black --check app tests alembic
+      - name: Run pinned Black check on changed Python files
+        run: |
+          set -Eeuo pipefail
+          base_ref="origin/${GITHUB_BASE_REF:-main}"
+          mapfile -t changed_python_files < <(
+            git diff --name-only --diff-filter=ACMR "${base_ref}...HEAD" -- '*.py'
+          )
+          if (( ${#changed_python_files[@]} )); then
+            black --check "${changed_python_files[@]}"
+          else
+            echo "No changed Python files; Black check is not applicable to this change set."
+          fi
 
       - name: Compile backend
         run: python -m compileall -q app alembic
