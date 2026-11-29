@@ -37,6 +37,7 @@ class AuditAction(StrEnum):
     ROLE_ASSIGN = "role.assign"
     PERMISSION_GRANT = "permission.grant"
     SYSTEM_CONFIG_CHANGE = "system.config_change"
+    OPERATION_RECONCILE = "operation.reconcile"
 
 
 class AuditLog(Base):
