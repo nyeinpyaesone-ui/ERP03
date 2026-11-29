@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     app_name: str = "ERP03 API"
     version: str = "1.1.0"
     environment: str = "development"
+    process_role: str = "api"
     log_level: str = "INFO"
     cors_origins: str = "http://localhost:3000,http://localhost:5173"
     database_url: str = Field(default="sqlite+aiosqlite:////app/.local/erp03.sqlite3")
@@ -39,6 +40,9 @@ class Settings(BaseSettings):
     db_pool_recycle: int = Field(default=1800, ge=60)
     db_pool_timeout: int = Field(default=30, ge=1, le=300)
     db_echo: bool = False
+    operation_worker_poll_seconds: float = Field(default=1.0, ge=0.1, le=30)
+    operation_worker_heartbeat_seconds: int = Field(default=30, ge=5, le=120)
+    operation_worker_stale_seconds: int = Field(default=300, ge=30, le=3600)
 
     # --- TypeSafe System One ---
     typesafe_enabled: bool = Field(default=False)
@@ -94,6 +98,14 @@ class Settings(BaseSettings):
             return None
         return value
 
+    @field_validator("process_role")
+    @classmethod
+    def validate_process_role(cls, value: str) -> str:
+        role = value.strip().lower()
+        if role not in {"api", "worker"}:
+            raise ValueError("PROCESS_ROLE must be api or worker")
+        return role
+
     @field_validator("log_level")
     @classmethod
     def validate_log_level(cls, value: str) -> str:
@@ -141,6 +153,13 @@ class Settings(BaseSettings):
     def auto_tune_pool(self) -> Settings:
         """Auto-tune pool sizing based on environment tier."""
         env = self.environment.lower()
+        if self.process_role == "worker":
+            # The worker is a separate process; keep its DB footprint bounded
+            # instead of inheriting the API replica's production pool budget.
+            self.db_pool_size = min(self.db_pool_size, 2)
+            self.db_max_overflow = min(self.db_max_overflow, 2)
+            self.db_pool_recycle = min(self.db_pool_recycle, 900)
+            return self
         if env in {"production", "prod"}:
             self.db_pool_size = max(self.db_pool_size, 20)
             self.db_max_overflow = max(self.db_max_overflow, 50)
