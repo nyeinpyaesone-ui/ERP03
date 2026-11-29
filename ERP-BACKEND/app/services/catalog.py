@@ -59,9 +59,7 @@ async def create_product(
     """Register an active product within one tenant and branch scope."""
     if claims is not None:
         _ensure_branch_scope(claims, branch_id)
-    await _ensure_branch_belongs_to_business(
-        session, business_id=business_id, branch_id=branch_id
-    )
+    await _ensure_branch_belongs_to_business(session, business_id=business_id, branch_id=branch_id)
     product = Product(
         id=uuid4(),
         business_id=business_id,
@@ -139,9 +137,7 @@ async def create_customer(
 ) -> Customer:
     """Register a walk-in account for one branch of the tenant."""
     _ensure_branch_scope(claims, branch_id)
-    await _ensure_branch_belongs_to_business(
-        session, business_id=business_id, branch_id=branch_id
-    )
+    await _ensure_branch_belongs_to_business(session, business_id=business_id, branch_id=branch_id)
     customer = Customer(
         id=uuid4(),
         business_id=business_id,
@@ -201,9 +197,7 @@ async def create_supplier(
 ) -> Supplier:
     """Register a supplier/payable account for the tenant."""
     _ensure_branch_scope(claims, branch_id)
-    await _ensure_branch_belongs_to_business(
-        session, business_id=business_id, branch_id=branch_id
-    )
+    await _ensure_branch_belongs_to_business(session, business_id=business_id, branch_id=branch_id)
     supplier = Supplier(
         id=uuid4(),
         business_id=business_id,
