@@ -45,5 +45,8 @@ jobs:
       - name: Run ruff format check
         run: ruff format --check app tests alembic
 
+      - name: Run pinned Black format check
+        run: black --check app tests alembic
+
       - name: Compile backend
         run: python -m compileall -q app alembic
