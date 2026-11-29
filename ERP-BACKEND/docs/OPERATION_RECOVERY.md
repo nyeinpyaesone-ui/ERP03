@@ -83,11 +83,7 @@ ENVIRONMENT=development PROCESS_ROLE=worker DATABASE_URL=postgresql+asyncpg://..
 A manual reconciliation attempt requires an explicit operator, reason and confirmation:
 
 ```bash
-python -m app.workers.operations reconcile \\\
-  --operation-id OPERATION_ID \\\
-  --operator OPERATOR_ID \\\
-  --reason "Verified invoice, payment and stock evidence" \\\
-  --confirm
+python -m app.workers.operations reconcile --operation-id OPERATION_ID --operator OPERATOR_ID --reason "Verified invoice, payment and stock evidence" --confirm
 ```
 
 The manual command is permitted only for `reconciliation_required` operations and executes the registered handler. It does not accept arbitrary SQL or replay financial side effects.
