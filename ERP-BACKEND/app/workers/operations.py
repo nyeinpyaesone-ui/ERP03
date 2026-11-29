@@ -110,8 +110,8 @@ async def reconcile_pos_sale(
             "POS_INVOICE_ITEMS_MISSING", "The POS invoice has no persisted line items"
         )
 
-    line_total = sum((item.line_total for item in items), start=Decimal('0.00'))
-    paid_total = sum((payment.amount for payment in payments), start=Decimal('0.00'))
+    line_total = sum((item.line_total for item in items), start=Decimal("0.00"))
+    paid_total = sum((payment.amount for payment in payments), start=Decimal("0.00"))
     if line_total != invoice.total:
         raise PermanentOperationError(
             "POS_INVOICE_TOTAL_MISMATCH",
@@ -127,7 +127,7 @@ async def reconcile_pos_sale(
     actual_quantity: dict[UUID, Decimal] = {}
     for item in items:
         expected_quantity[item.product_id] = (
-            expected_quantity.get(item.product_id, Decimal('0.000')) + item.quantity
+            expected_quantity.get(item.product_id, Decimal("0.000")) + item.quantity
         )
     for movement in movements:
         if movement.quantity_delta >= 0:
@@ -136,7 +136,7 @@ async def reconcile_pos_sale(
                 "A sale stock movement must decrement stock",
             )
         actual_quantity[movement.product_id] = (
-            actual_quantity.get(movement.product_id, Decimal('0.000'))
+            actual_quantity.get(movement.product_id, Decimal("0.000"))
             - movement.quantity_delta
         )
     if len(movements) != len(items) or actual_quantity != expected_quantity:
