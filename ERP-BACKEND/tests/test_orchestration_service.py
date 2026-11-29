@@ -674,7 +674,6 @@ async def test_worker_permanent_handler_error_escalates_without_retry():
     assert operation.error_code == "DOMAIN_INVARIANT"
 
 
-
 def test_operation_worker_uses_a_bounded_database_pool():
     settings = Settings(
         _env_file=None,
