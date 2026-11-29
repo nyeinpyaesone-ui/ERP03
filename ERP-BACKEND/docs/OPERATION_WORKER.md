@@ -24,7 +24,8 @@ The synchronous POS API commits invoice, invoice items, payments, stock movement
 
 ## Recovery controls
 - PostgreSQL row locks and worker leases prevent concurrent claims.
-- Heartbeats renew live leases; stale PROCESSING rows are reclaimed after the configured timeout.
+- Heartbeats renew live leases; stale PROCESSING rows are recovered after the configured timeout.
+- Lease expiry counts as a failed attempt: increment retry_count, apply capped exponential backoff, and move to RECONCILIATION_REQUIRED when max_retries is reached. Crashed workers therefore cannot create an unlimited immediate retry loop.
 - A handler failure rolls back its domain transaction before retry metadata is written.
 - Unregistered operation types and permanent invariant violations are never retried automatically.
 - Inspect `operations` by `operation_id`, `state`, `retry_count`, `error_code`, `claimed_by` and timestamps before any manual recovery.
