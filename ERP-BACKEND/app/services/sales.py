@@ -16,8 +16,6 @@ from app.models.erp import Customer, Invoice, InvoiceItem, Payment, Product, War
 from app.models.identity import Branch
 from app.services.inventory import adjust_stock
 
-
-
 def round_money(value: Decimal) -> Decimal:
     """Round ledger money to two decimals using commercial half-up rounding."""
     return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
