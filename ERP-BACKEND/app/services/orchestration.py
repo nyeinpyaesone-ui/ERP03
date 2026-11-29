@@ -318,8 +318,9 @@ class OperationService:
         *,
         error_code: str,
         error_message: str,
+        permanent: bool = False,
     ) -> None:
-        """Record a failed attempt and either schedule retry or escalate."""
+        """Record a failed attempt, retry transient errors, or escalate permanent ones."""
         operation = await self._lock_processing_operation(operation)
         if not operation.can_transition_to(OperationState.FAILED):
             raise ConflictError(f"Operation {operation.operation_id} cannot transition to failed")
@@ -331,7 +332,7 @@ class OperationService:
         operation.claimed_by = None
         operation.updated_at = datetime.now(UTC)
 
-        if operation.retry_count >= operation.max_retries:
+        if permanent or operation.retry_count >= operation.max_retries:
             operation.state = OperationState.RECONCILIATION_REQUIRED
         else:
             # Exponential backoff: 2^retry_count seconds, capped at 1 hour.
