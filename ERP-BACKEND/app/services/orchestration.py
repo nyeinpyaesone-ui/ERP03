@@ -447,7 +447,6 @@ class OperationService:
             operation = await self.session.get(Operation, op_id)
             if operation is None or operation.state != OperationState.PROCESSING:
                 continue
-            previous_state = operation.state.value
             operation.retry_count += 1
             operation.claimed_at = None
             operation.claimed_by = None
