@@ -98,7 +98,7 @@ jobs:
           set -Eeuo pipefail
 
           for image in erp03-backend erp03-frontend; do
-            image_ref="ghcr.io/nyeinpyaesone-ui/${image}:v1.0.0"
+            image_ref="ghcr.io/powerrangeranikg/${image}:v1.0.0"
             inspection="$(docker buildx imagetools inspect "$image_ref")"
             digest="$(awk '$1 == "Digest:" { print $2; exit }' <<< "$inspection")"
 
