@@ -9,8 +9,8 @@ from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, Field, field_validator
 
 from app.api.validation import validate_idempotency_key
-from app.core.config import settings
 from app.core.authorization import permission_dependency
+from app.core.config import settings
 from app.core.transaction_store import IdempotencyConflict, TransactionResult, TransactionStore
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
