@@ -112,23 +112,23 @@ jobs:
           sudo install -m 0755 "$workdir/conftest" /usr/local/bin/conftest
           conftest --version
 
-        - name: Install pinned Kustomize
-          env:
-            KUSTOMIZE_VERSION: "5.7.1"
-            KUSTOMIZE_SHA256: "ea375e7372f9aa029129d4b2d16c66b7750b7f1213c4f66f910d981c895818d8"
-          run: |
-            set -Eeuo pipefail
-            workdir="$(mktemp -d)"
-            trap 'rm -rf "$workdir"' EXIT
-            archive="kustomize_v${KUSTOMIZE_VERSION}_linux_amd64.tar.gz"
-            url="https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v${KUSTOMIZE_VERSION}/${archive}"
-            curl --fail --show-error --location --retry 3 --retry-all-errors \
-              --retry-delay 2 --connect-timeout 15 --max-time 120 \
-              --output "$workdir/$archive" "$url"
-            echo "${KUSTOMIZE_SHA256}  $workdir/$archive" | sha256sum --check -
-            tar -xzf "$workdir/$archive" -C "$workdir" kustomize
-            sudo install -m 0755 "$workdir/kustomize" /usr/local/bin/kustomize
-            kustomize version
+      - name: Install pinned Kustomize
+        env:
+          KUSTOMIZE_VERSION: "5.7.1"
+          KUSTOMIZE_SHA256: "ea375e7372f9aa029129d4b2d16c66b7750b7f1213c4f66f910d981c895818d8"
+        run: |
+          set -Eeuo pipefail
+          workdir="$(mktemp -d)"
+          trap 'rm -rf "$workdir"' EXIT
+          archive="kustomize_v${KUSTOMIZE_VERSION}_linux_amd64.tar.gz"
+          url="https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v${KUSTOMIZE_VERSION}/${archive}"
+          curl --fail --show-error --location --retry 3 --retry-all-errors \
+            --retry-delay 2 --connect-timeout 15 --max-time 120 \
+            --output "$workdir/$archive" "$url"
+          echo "${KUSTOMIZE_SHA256}  $workdir/$archive" | sha256sum --check -
+          tar -xzf "$workdir/$archive" -C "$workdir" kustomize
+          sudo install -m 0755 "$workdir/kustomize" /usr/local/bin/kustomize
+          kustomize version
 
       - name: Validate rendered Kubernetes policies
         shell: bash
