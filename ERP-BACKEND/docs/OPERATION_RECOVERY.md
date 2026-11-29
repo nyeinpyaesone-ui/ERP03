@@ -64,11 +64,35 @@ Do not select or print `payload_json` or `error_message` into shared logs or tic
 
 Never update operation states directly with SQL, delete journal rows, or manually decrement/increment stock to make a dashboard appear consistent. Use the domain service and its idempotency contract.
 
-## Current implementation boundary
+## Worker lifecycle
 
-The POS sale path now writes its operation identity and committed result in the same PostgreSQL transaction as the invoice, payments and stock mutations. The operation service provides database row-lock claims, retry backoff, lease heartbeat, stale-operation reconciliation and stale-worker fencing.
+The repository now includes:
+- `python -m app.workers.operations`: polling worker with graceful SIGINT/SIGTERM shutdown.
+- Explicit operation-handler registry; unregistered operation types go directly to `reconciliation_required`.
+- PostgreSQL-backed claim/lease, heartbeat, stale recovery, bounded transient retry and permanent-failure escalation.
+- A read-only `pos.sale` reconciliation handler. It verifies invoice identity, line totals, payment totals and stock movements; it never replays a payment or stock decrement.
+- A separate Kubernetes Deployment using the backend image, no SQLite PVC, and `PROCESS_ROLE=worker` with a bounded two-connection pool.
+- An operator-approved manual reconciliation command that records an immutable audit row in the same transaction as the manual claim.
 
-**An always-running asynchronous worker/handler registry is not yet deployed by this change.** Do not assume queued operations will process automatically until that worker and its deployment have been implemented and qualified. The synchronous POS sale path remains available through its existing API transaction.
+Run the worker from `ERP-BACKEND`:
+
+```bash
+ENVIRONMENT=development PROCESS_ROLE=worker DATABASE_URL=postgresql+asyncpg://... python -m app.workers.operations
+```
+
+A manual reconciliation attempt requires an explicit operator, reason and confirmation:
+
+```bash
+python -m app.workers.operations reconcile \\\
+  --operation-id OPERATION_ID \\\
+  --operator OPERATOR_ID \\\
+  --reason "Verified invoice, payment and stock evidence" \\\
+  --confirm
+```
+
+The manual command is permitted only for `reconciliation_required` operations and executes the registered handler. It does not accept arbitrary SQL or replay financial side effects.
+
+**Deployment status:** implementation and manifest are present in the PR branch; no staging or production deployment has been performed. PostgreSQL crash/restart, ambiguous-commit and multi-replica evidence must pass before production qualification.
 
 ## Validation
 
