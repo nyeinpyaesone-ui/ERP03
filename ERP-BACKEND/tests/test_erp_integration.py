@@ -9,13 +9,14 @@ import pytest
 from app.core.errors import PaymentError
 from app.db.session import SessionFactory
 from app.main import app
-from app.models.erp import Invoice, Product, StockBalance, Warehouse
+from app.models.erp import Invoice, Payment, Product, StockBalance, StockMovement, Warehouse
 from app.models.identity import Branch
 from app.models.operations import Operation, OperationState
 from app.services import sales as sales_service
 from app.services.bootstrap import bootstrap_business
 from app.services.inventory import adjust_stock as real_adjust_stock
 from app.services.sales import SaleLine, SalePayment, create_pos_sale, sale_operation_id
+from app.workers.operations import build_default_registry, process_next_operation
 from sqlalchemy import select
 
 pytestmark = pytest.mark.integration  # migrated DB provisioned by conftest (SQLite or PostgreSQL)
@@ -473,3 +474,89 @@ async def test_pos_sale_idempotency_replays_same_invoice_without_double_stock():
         )
         assert balance is not None
         assert balance.quantity == Decimal("3")
+
+
+
+@pytest.mark.asyncio
+async def test_pos_worker_reconciles_existing_sale_without_replaying_side_effects():
+    business, branch, warehouse, _user = await _bootstrap("WORKERPOS")
+    async with SessionFactory() as session, session.begin():
+        product = Product(
+            business_id=business.id,
+            branch_id=branch.id,
+            sku=f"SKU-{uuid4().hex[:8]}",
+            name="Worker Reconciliation Product",
+            unit="pcs",
+            sale_price=Decimal("20.00"),
+            cost_price=Decimal("10.00"),
+            active=True,
+        )
+        session.add(product)
+        await session.flush()
+        session.add(
+            StockBalance(
+                warehouse_id=warehouse.id,
+                product_id=product.id,
+                quantity=Decimal("5"),
+            )
+        )
+
+    idempotency_key = f"{business.id}:worker-pos-{uuid4().hex}"
+    sale = await create_pos_sale(
+        SessionFactory(),
+        business_id=business.id,
+        branch_id=branch.id,
+        warehouse_id=warehouse.id,
+        invoice_no=f"INV-{uuid4().hex[:8]}",
+        lines=[SaleLine(product.id, Decimal("2"))],
+        payments=[SalePayment(method="cash", amount=Decimal("40.00"))],
+        idempotency_key=idempotency_key,
+    )
+
+    operation_id = sale_operation_id(business.id, branch.id, idempotency_key)
+    async with SessionFactory() as session, session.begin():
+        operation = await session.scalar(
+            select(Operation).where(Operation.operation_id == operation_id)
+        )
+        assert operation is not None
+        assert operation.payload_json["invoice_id"] == str(sale.invoice_id)
+        operation.state = OperationState.PENDING
+        operation.result_json = None
+        operation.committed_at = None
+        operation.claimed_at = None
+        operation.claimed_by = None
+        operation.backoff_until = None
+        operation.retry_count = 0
+
+    assert await process_next_operation(
+        registry=build_default_registry(), worker_id="pos-recovery-test"
+    )
+
+    async with SessionFactory() as session:
+        operation = await session.scalar(
+            select(Operation).where(Operation.operation_id == operation_id)
+        )
+        balance = await session.scalar(
+            select(StockBalance).where(
+                StockBalance.warehouse_id == warehouse.id,
+                StockBalance.product_id == product.id,
+            )
+        )
+        payments = (
+            await session.scalars(select(Payment).where(Payment.invoice_id == sale.invoice_id))
+        ).all()
+        movements = (
+            await session.scalars(
+                select(StockMovement).where(
+                    StockMovement.reference_type == "invoice",
+                    StockMovement.reference_id == sale.invoice_id,
+                    StockMovement.movement_type == "sale",
+                )
+            )
+        ).all()
+
+    assert operation is not None and operation.state == OperationState.COMMITTED
+    assert operation.result_json["invoice_id"] == str(sale.invoice_id)
+    assert balance is not None and balance.quantity == Decimal("3")
+    assert len(payments) == 1
+    assert len(movements) == 1
