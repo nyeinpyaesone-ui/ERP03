@@ -225,7 +225,7 @@ jobs:
             "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${archive}"
           echo "${ACTIONLINT_SHA256}  $workdir/$archive" | sha256sum --check -
           tar -xzf "$workdir/$archive" -C "$workdir" actionlint
-          "$workdir/actionlint" -shellcheck=off .github/workflows/policy.yml .github/workflows/iac.yml
+          "$workdir/actionlint" -shellcheck=off .github/workflows/*.yml
 
   docker-publish-contract:
 
