@@ -31,5 +31,8 @@ The synchronous POS API commits invoice, invoice items, payments, stock movement
 - Inspect `operations` by `operation_id`, `state`, `retry_count`, `error_code`, `claimed_by` and timestamps before any manual recovery.
 - Do not manually set an operation to COMMITTED unless the invoice, payment and stock evidence reconciles.
 
+## Qualification branch status
+The current qualification PR combines the POS transaction-outcome work from PR #312 with this worker lifecycle and targets main so repository pull-request workflows can validate the integrated diff. It remains Draft. This branch is not a production release: PR #294's fail-closed SQLite guard and PR #328's rounding policy still require independent review and integration before production qualification.
+
 ## Production gate
 The manifest is an implementation artifact, not deployment evidence. Do not deploy this worker to production until the PostgreSQL concurrency, restart, ambiguous-commit, rollback and staging recovery tests pass and the PRs have independent review.
