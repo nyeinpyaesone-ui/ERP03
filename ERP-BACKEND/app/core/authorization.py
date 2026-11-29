@@ -8,7 +8,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import current_claims
 from app.db.session import SessionFactory
-from app.models.identity import Business, Permission, Role, User, role_permissions, user_roles
+from app.models.identity import (
+    Branch,
+    Business,
+    Permission,
+    Role,
+    User,
+    role_permissions,
+    user_roles,
+)
 
 
 async def require_permission(
@@ -20,6 +28,7 @@ async def require_permission(
     try:
         user_id = UUID(claims["sub"])
         business_id = UUID(claims["business_id"])
+        branch_id = UUID(claims["branch_id"]) if claims.get("branch_id") else None
     except (KeyError, ValueError) as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -42,8 +51,14 @@ async def require_permission(
             Role.business_id == business_id,
             Permission.code == permission_code,
         )
-        .limit(1)
     )
+    if branch_id is not None:
+        stmt = stmt.join(Branch, Branch.id == User.branch_id).where(
+            User.branch_id == branch_id,
+            Branch.business_id == business_id,
+            Branch.active.is_(True),
+        )
+    stmt = stmt.limit(1)
     if await session.scalar(stmt) is None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
