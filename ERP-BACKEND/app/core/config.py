@@ -126,6 +126,15 @@ class Settings(BaseSettings):
         return ",".join(origins)
 
     @model_validator(mode="after")
+    def validate_operation_worker_intervals(self) -> Settings:
+        if self.operation_worker_heartbeat_seconds >= self.operation_worker_stale_seconds:
+            raise ValueError(
+                "OPERATION_WORKER_HEARTBEAT_SECONDS must be less than "
+                "OPERATION_WORKER_STALE_SECONDS"
+            )
+        return self
+
+    @model_validator(mode="after")
     def validate_production_security(self) -> Settings:
         env = self.environment.lower()
         if env in {"production", "prod"}:
