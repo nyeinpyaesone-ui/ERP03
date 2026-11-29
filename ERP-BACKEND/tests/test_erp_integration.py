@@ -17,11 +17,7 @@ from app.services import sales as sales_service
 from app.services.bootstrap import bootstrap_business
 from app.services.inventory import adjust_stock as real_adjust_stock
 from app.services.sales import SaleLine, SalePayment, create_pos_sale, sale_operation_id
-from app.workers.operations import (
-    build_default_registry,
-    process_next_operation,
-    reconcile_operation_manually,
-)
+from app.workers.operations import reconcile_operation_manually
 from sqlalchemy import select
 
 pytestmark = pytest.mark.integration  # migrated DB provisioned by conftest (SQLite or PostgreSQL)
