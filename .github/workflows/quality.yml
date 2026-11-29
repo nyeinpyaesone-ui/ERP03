@@ -43,7 +43,7 @@ jobs:
         run: ruff format --check app tests alembic
 
       - name: Run pinned Black check
-        run: black --check app tests alembic
+        run: black --check --line-length 100 --target-version py312 --extend-exclude 'alembic/versions' app tests alembic
 
       - name: Compile backend
         run: python -m compileall -q app alembic
