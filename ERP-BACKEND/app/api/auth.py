@@ -124,6 +124,7 @@ async def register(
             "customers.manage",
             "suppliers.manage",
             "purchases.receive",
+            "transactions.manage",
         }
         permissions = (
             await session.scalars(select(Permission).where(Permission.code.in_(perm_codes)))
