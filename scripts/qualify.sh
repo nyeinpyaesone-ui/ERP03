@@ -101,7 +101,7 @@ probe_postgres() {
 import asyncio, asyncpg
 from sqlalchemy.engine import make_url
 async def main():
-    driver_url = str(make_url("${url}").set(drivername="postgresql"))
+    driver_url = make_url("${url}").set(drivername="postgresql").render_as_string(hide_password=False)
     conn = await asyncpg.connect(driver_url, timeout=3)
     try:
         await conn.execute("SELECT 1")
