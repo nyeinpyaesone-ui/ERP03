@@ -21,10 +21,10 @@ from app.models.identity import Branch
 
 
 async def _ensure_branch_scope(
-    session: AsyncSession, claims: dict, business_id: UUID, branch_id: UUID
+    session: AsyncSession, claims: dict | None, business_id: UUID, branch_id: UUID
 ) -> None:
     """Require an active branch owned by the tenant and allowed by the principal."""
-    claim_branch = claims.get("branch_id")
+    claim_branch = (claims or {}).get("branch_id")
     if claim_branch and str(branch_id) != str(claim_branch):
         raise ForbiddenError("Branch access denied")
     branch = await session.scalar(
@@ -41,7 +41,7 @@ async def _ensure_branch_scope(
 async def create_product(
     session: AsyncSession,
     *,
-    claims: dict,
+    claims: dict | None = None,
     business_id: UUID,
     branch_id: UUID,
     sku: str,
