@@ -99,8 +99,10 @@ probe_postgres() {
   for ((attempt = 1; attempt <= attempts; attempt++)); do
     if python3 - <<EOF >/dev/null 2>&1
 import asyncio, asyncpg
+from sqlalchemy.engine import make_url
 async def main():
-    conn = await asyncpg.connect("${url}", timeout=3)
+    driver_url = str(make_url("${url}").set(drivername="postgresql"))
+    conn = await asyncpg.connect(driver_url, timeout=3)
     try:
         await conn.execute("SELECT 1")
     finally:
