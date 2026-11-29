@@ -5,7 +5,6 @@ from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
-
 from app.api.catalog import list_products
 from app.api.purchasing import receive_purchase
 from app.core.pagination import Page
