@@ -8,12 +8,12 @@ Redis or the legacy SQLite journal as financial state.
 from __future__ import annotations
 
 import asyncio
-from contextlib import suppress
 import logging
 import os
 import signal
 import socket
 from collections.abc import Awaitable, Callable
+from contextlib import suppress
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from uuid import UUID
@@ -97,7 +97,9 @@ async def reconcile_pos_sale(
         )
 
     items = (
-        await session.scalars(select(InvoiceItem).where(InvoiceItem.invoice_id == invoice.id).with_for_update())
+        await session.scalars(
+            select(InvoiceItem).where(InvoiceItem.invoice_id == invoice.id).with_for_update()
+        )
     ).all()
     payments = (
         await session.scalars(
