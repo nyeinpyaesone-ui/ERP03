@@ -175,7 +175,7 @@ jobs:
               echo "- `$reference`: `$digest`" >> "$GITHUB_STEP_SUMMARY"
             done
             if [[ "$found" -ne 1 ]]; then
-              echo "::error::No published v1.0.0 or latest multi-architecture manifest found for $image"
+              echo "No published v1.0.0 or latest multi-architecture manifest found for $image"
               return 1
             fi
           }
