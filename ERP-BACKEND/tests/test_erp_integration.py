@@ -9,7 +9,7 @@ import pytest
 from app.core.errors import PaymentError
 from app.db.session import SessionFactory
 from app.main import app
-from app.models.erp import Invoice, Product, StockBalance, Warehouse
+from app.models.erp import Invoice, InvoiceItem, Payment, Product, StockBalance, Warehouse
 from app.models.identity import Branch
 from app.services.bootstrap import bootstrap_business
 from app.services.sales import SaleLine, SalePayment, create_pos_sale
@@ -363,3 +363,73 @@ async def test_pos_sale_idempotency_replays_same_invoice_without_double_stock():
         )
         assert balance is not None
         assert balance.quantity == Decimal("3")
+
+
+
+@pytest.mark.asyncio
+async def test_pos_sale_persists_line_level_half_up_rounding():
+    business, branch, warehouse, _user = await _bootstrap("ROUNDING")
+    async with SessionFactory() as session, session.begin():
+        product = Product(
+            business_id=business.id,
+            branch_id=branch.id,
+            sku=f"SKU-{uuid4().hex[:8]}",
+            name="Fractional Quantity Product",
+            unit="pcs",
+            sale_price=Decimal("1.00"),
+            cost_price=Decimal("0.25"),
+            active=True,
+        )
+        session.add(product)
+        await session.flush()
+        session.add(
+            StockBalance(
+                warehouse_id=warehouse.id,
+                product_id=product.id,
+                quantity=Decimal("5.000"),
+            )
+        )
+
+    async with SessionFactory() as session:
+        sale = await create_pos_sale(
+            session,
+            business_id=business.id,
+            branch_id=branch.id,
+            warehouse_id=warehouse.id,
+            invoice_no=f"INV-{uuid4().hex[:8]}",
+            lines=[
+                SaleLine(
+                    product_id=product.id,
+                    quantity=Decimal("1.005"),
+                    unit_price=Decimal("1.00"),
+                    discount=Decimal("0.01"),
+                    tax=Decimal("0.02"),
+                )
+            ],
+            payments=[SalePayment(method="cash", amount=Decimal("1.02"))],
+        )
+
+    async with SessionFactory() as session:
+        invoice = await session.get(Invoice, sale.invoice_id)
+        item = await session.scalar(
+            select(InvoiceItem).where(InvoiceItem.invoice_id == sale.invoice_id)
+        )
+        payment = await session.scalar(
+            select(Payment).where(Payment.invoice_id == sale.invoice_id)
+        )
+        balance = await session.scalar(
+            select(StockBalance).where(
+                StockBalance.warehouse_id == warehouse.id,
+                StockBalance.product_id == product.id,
+            )
+        )
+
+    assert invoice is not None
+    assert invoice.subtotal == Decimal("1.01")
+    assert invoice.discount == Decimal("0.01")
+    assert invoice.tax == Decimal("0.02")
+    assert invoice.total == Decimal("1.02")
+    assert invoice.paid == Decimal("1.02")
+    assert item is not None and item.line_total == Decimal("1.02")
+    assert payment is not None and payment.amount == Decimal("1.02")
+    assert balance is not None and balance.quantity == Decimal("3.995")
