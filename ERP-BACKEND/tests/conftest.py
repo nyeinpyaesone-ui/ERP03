@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
+os.environ.setdefault("ENVIRONMENT", "test")
 os.environ.setdefault("DATABASE_PATH", "/tmp/erp03-tests.sqlite3")
 # Hermetic default: a fresh SQLite file per session unless the caller
 # explicitly provides DATABASE_URL (PostgreSQL in CI, or a custom target).

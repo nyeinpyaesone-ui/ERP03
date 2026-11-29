@@ -19,8 +19,28 @@ _store: TransactionStore | None = None
 _store_lock = threading.Lock()
 
 
+_LOCAL_JOURNAL_ENVIRONMENTS = frozenset({"development", "dev", "standalone", "test", "testing"})
+
+
+def _require_local_journal_environment() -> None:
+    """Allow the SQLite journal only in explicitly supported local/test modes."""
+    environment = str(settings.environment or "").strip().lower()
+    if environment not in _LOCAL_JOURNAL_ENVIRONMENTS:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "code": "TRANSACTION_JOURNAL_UNAVAILABLE",
+                "message": (
+                    "The SQLite transaction journal is available only in explicit "
+                    "development, standalone or test environments."
+                ),
+            },
+        )
+
+
 def get_store() -> TransactionStore:
-    """Return the process-wide transaction journal (lazy, thread-safe)."""
+    """Return the process-wide local journal only in explicit local/test modes."""
+    _require_local_journal_environment()
     global _store
     if _store is None:
         with _store_lock:
@@ -30,7 +50,8 @@ def get_store() -> TransactionStore:
 
 
 def reset_store(database_path: str | None = None) -> TransactionStore:
-    """Replace the process-wide store (used by tests for hermetic isolation)."""
+    """Replace the process-wide store in explicit local/test modes only."""
+    _require_local_journal_environment()
     global _store
     with _store_lock:
         _store = TransactionStore(database_path or settings.database_path)

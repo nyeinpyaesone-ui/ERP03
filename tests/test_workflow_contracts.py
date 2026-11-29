@@ -75,8 +75,12 @@ class DockerPublishWorkflowTests(unittest.TestCase):
     def test_published_architecture_and_signature_are_verified(self):
         architecture = self.named("Verify published backend manifest architectures")
         self.assertEqual(architecture["if"], "github.event_name != 'pull_request'")
-        self.assertIn("linux/amd64", architecture["run"])
-        self.assertIn("linux/arm64", architecture["run"])
+        # The check uses `docker buildx imagetools inspect --raw` plus jq, so the
+        # architectures appear as jq predicates rather than "linux/<arch>" strings.
+        self.assertIn('.os == "linux"', architecture["run"])
+        self.assertIn('.architecture == "amd64"', architecture["run"])
+        self.assertIn('.architecture == "arm64"', architecture["run"])
+        self.assertIn("length == 2", architecture["run"])
         sign = self.named("Sign the published GHCR image")
         verify = self.named("Verify keyless image signature")
         self.assertIn("cosign sign --yes", sign["run"])
