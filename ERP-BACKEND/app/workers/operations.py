@@ -13,7 +13,7 @@ import os
 import signal
 import socket
 from collections.abc import Awaitable, Callable
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from uuid import UUID
 
@@ -28,6 +28,12 @@ from app.models.operations import Operation
 from app.services.orchestration import OperationService
 
 logger = logging.getLogger("erp03.operation_worker")
+MONEY_QUANTUM = Decimal("0.01")
+
+
+def _round_money(value: Decimal) -> Decimal:
+    return value.quantize(MONEY_QUANTUM, rounding=ROUND_HALF_UP)
+
 
 OperationHandler = Callable[[AsyncSession, Operation], Awaitable[dict[str, Any]]]
 
@@ -110,17 +116,40 @@ async def reconcile_pos_sale(
             "POS_INVOICE_ITEMS_MISSING", "The POS invoice has no persisted line items"
         )
 
+    request_fingerprint = operation.payload_json.get("request_fingerprint")
+    if request_fingerprint and invoice.request_fingerprint != request_fingerprint:
+        raise PermanentOperationError(
+            "POS_REQUEST_FINGERPRINT_MISMATCH",
+            "Invoice identity does not match the operation request fingerprint",
+        )
+
+    subtotal = sum(
+        (_round_money(item.unit_price * item.quantity) for item in items),
+        start=Decimal("0.00"),
+    )
+    discount_total = sum((item.discount for item in items), start=Decimal("0.00"))
+    tax_total = sum((item.tax for item in items), start=Decimal("0.00"))
     line_total = sum((item.line_total for item in items), start=Decimal("0.00"))
     paid_total = sum((payment.amount for payment in payments), start=Decimal("0.00"))
-    if line_total != invoice.total:
+    if (
+        subtotal != invoice.subtotal
+        or discount_total != invoice.discount
+        or tax_total != invoice.tax
+        or line_total != invoice.total
+    ):
         raise PermanentOperationError(
             "POS_INVOICE_TOTAL_MISMATCH",
-            "Persisted invoice total does not equal the sum of invoice line totals",
+            "Persisted invoice totals do not reconcile with invoice line amounts",
         )
-    if paid_total != invoice.paid:
+    if paid_total != invoice.paid or invoice.paid > invoice.total:
         raise PermanentOperationError(
             "POS_PAYMENT_TOTAL_MISMATCH",
-            "Persisted invoice paid amount does not equal its payment rows",
+            "Persisted invoice paid amount does not reconcile with payment rows",
+        )
+    if any(payment.currency != invoice.currency for payment in payments):
+        raise PermanentOperationError(
+            "POS_PAYMENT_CURRENCY_MISMATCH",
+            "A payment currency does not match the invoice currency",
         )
 
     expected_quantity: dict[UUID, Decimal] = {}
