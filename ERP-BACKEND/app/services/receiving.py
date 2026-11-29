@@ -11,7 +11,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import SaleValidationError
+from app.core.errors import ForbiddenError, SaleValidationError
 from app.models.erp import Product, Warehouse
 from app.models.identity import Branch
 from app.services.inventory import adjust_stock
@@ -24,6 +24,7 @@ async def receive_purchase_lines(
     branch_id: UUID,
     warehouse_id: UUID,
     lines: list[tuple[UUID, Decimal, Decimal]],
+    claims: dict | None = None,
 ) -> Decimal:
     """Receive ``lines`` of (product_id, quantity, unit_cost) into a warehouse.
 
@@ -38,6 +39,11 @@ async def receive_purchase_lines(
         raise SaleValidationError("Receipt quantities must be positive")
     if any(cost < 0 for _, _, cost in lines):
         raise SaleValidationError("Receipt unit costs cannot be negative")
+
+    if claims is not None:
+        claim_branch = claims.get("branch_id")
+        if claim_branch and str(branch_id) != str(claim_branch):
+            raise ForbiddenError("Branch access denied")
 
     branch = await session.scalar(
         select(Branch.id).where(
