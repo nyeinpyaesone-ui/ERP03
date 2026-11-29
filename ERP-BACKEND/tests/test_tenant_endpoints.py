@@ -16,9 +16,7 @@ async def test_catalog_list_endpoint_passes_verified_branch_scope(monkeypatch):
     business_id = uuid4()
     branch_id = uuid4()
     session = object()
-    service = AsyncMock(
-        return_value=Page(items=[], limit=50, offset=0, total=0)
-    )
+    service = AsyncMock(return_value=Page(items=[], limit=50, offset=0, total=0))
     monkeypatch.setattr("app.api.catalog.catalog.list_products", service)
 
     response = await list_products(

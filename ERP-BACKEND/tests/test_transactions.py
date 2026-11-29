@@ -3,12 +3,11 @@ import threading
 from uuid import uuid4
 
 import pytest
-from fastapi import HTTPException
-from fastapi.testclient import TestClient
-
 from app.api.transactions import _business_id, get_store, reset_store, transaction_access
 from app.core.transaction_store import TransactionStore
 from app.main import app
+from fastapi import HTTPException
+from fastapi.testclient import TestClient
 
 # Durable SQLite journal under /tmp; no PostgreSQL needed.
 pytestmark = pytest.mark.requires_database
@@ -372,6 +371,7 @@ def test_idempotency_fingerprint_ignores_metadata_key_order(tmp_path):
     assert replay.transaction_id == first.transaction_id
     assert replay.idempotent_replay is True
 
+
 def test_business_wide_transaction_journal_rejects_branch_scoped_claims():
     with pytest.raises(HTTPException) as error:
         _business_id(
@@ -382,4 +382,3 @@ def test_business_wide_transaction_journal_rejects_branch_scoped_claims():
         )
 
     assert error.value.status_code == 403
-

@@ -136,6 +136,7 @@ async def test_rate_limit_returns_429_after_threshold():
         await mw(scope, None, capture_send)
         assert 429 in statuses
 
+
 @pytest.mark.asyncio
 async def test_unverified_jwt_cannot_select_another_tenants_rate_limit_bucket():
     """Forged tenant claims must fall back to the client IP partition."""
@@ -169,4 +170,3 @@ async def test_unverified_jwt_cannot_select_another_tenants_rate_limit_bucket():
 
         bucket = pipeline.zadd.call_args.args[0]
         assert bucket == "ratelimit:192.0.2.10"
-

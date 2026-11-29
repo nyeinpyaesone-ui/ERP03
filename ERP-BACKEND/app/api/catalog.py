@@ -37,11 +37,11 @@ def _page_payload(page: Page, model) -> PageResponse:
         has_more=page.has_more,
     )
 
+
 def _claim_branch_id(claims: dict) -> UUID | None:
     """Return the branch restriction carried by the verified principal."""
     value = claims.get("branch_id")
     return UUID(value) if value else None
-
 
 
 @router.post("/products", response_model=ProductResponse, status_code=201)
