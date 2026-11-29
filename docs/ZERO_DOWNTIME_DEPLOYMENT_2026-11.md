@@ -1,7 +1,7 @@
 # ERP03 Zero-Downtime Deployment and Runtime Configuration
 
 **Scope:** existing single-host staging path and Kubernetes production target  
-**Repository baseline:** `main` at `716f305f` (2026-11-12)  
+**Repository baseline:** `main` at `9a2a2340` (2026-11-19)  
 **Status:** deployment configuration is being hardened; production zero downtime is **not yet qualified**.
 
 > Rolling application Deployments prevent avoidable pod-replacement gaps. They cannot make a single-instance PostgreSQL database, a ReadWriteOnce SQLite journal, or a single-host Compose staging service highly available. Do not use this runbook for production cutover until all hard gates pass.
@@ -84,7 +84,7 @@ GitHub image publishing needs `GITHUB_TOKEN`; the manual staging deploy workflow
 3. Capture the exact image digest for each image from its successful workflow summary.
 4. Set each target overlay to the exact digest; do not use `latest` for production.
 5. Confirm the backend/frontend digest contains both `linux/amd64` and `linux/arm64` manifests.
-6. Resolve all infrastructure image digest placeholders before applying the Kubernetes base: PostgreSQL 15, Redis 7.4 and optional Ollama 0.5.4.
+6. Infrastructure image references are now pinned to Docker Hub multi-platform index digests (registry metadata re-verified 2026-11-29): PostgreSQL `15.20-alpine3.24`, Redis `7.4.12-alpine3.22`, and Ollama `0.5.4`. PostgreSQL runs with the image's Alpine UID/GID 70 rather than an unrelated UID. Re-verify upstream digests during planned image updates; never replace them with mutable tags.
 
 Useful inspection commands:
 
@@ -93,7 +93,7 @@ docker buildx imagetools inspect ghcr.io/nyeinpyaesone-ui/erp03-backend:<tag>
 docker buildx imagetools inspect ghcr.io/nyeinpyaesone-ui/erp03-frontend:<tag>
 ```
 
-Never invent or reuse a digest from an earlier build. A digest identifies exact image content, not a release label.
+The Kubernetes YAML pins the multi-platform OCI index digests (not platform-specific child manifests): PostgreSQL `postgres:15.20-alpine3.24@sha256:e18480a22d6e48f4d816a6696769b1ec09ac73a824c5649e49c7d8b684913f3d`, Redis `redis:7.4.12-alpine3.22@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe`, and Ollama `ollama/ollama:0.5.4@sha256:18bfb1d605604fd53dcad20d0556df4c781e560ebebcd923454d627c994a0e37`. Docker Hub reports PostgreSQL `36dd0a523ce9ab5d4be69d79c116bbfe3af83ed1f708233d491d2884ca7d8a02` as a platform manifest (not the index); it reports Ollama `7a8dad8885de03cfcfce8fd15fe7c45128098152b4e811d4f32cee64e6208efa` as a platform manifest (not the index). These platform digests must not replace the index digest in a multi-architecture Deployment. Source records: [PostgreSQL multi-platform index](https://hub.docker.com/layers/library/postgres/15.20-alpine3.24/images/sha256-e18480a22d6e48f4d816a6696769b1ec09ac73a824c5649e49c7d8b684913f3d), [Redis multi-platform index](https://hub.docker.com/layers/library/redis/7.4.12-alpine3.22/images/sha256-7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe), and [Ollama multi-platform index](https://hub.docker.com/layers/ollama/ollama/0.5.4/images/sha256-18bfb1d605604fd53dcad20d0556df4c781e560ebebcd923454d627c994a0e37). Registry metadata was checked on 2026-11-29. Never invent or reuse a digest from an earlier build; re-verify the index and platform manifests on planned image updates.
 
 ## 5. Pre-deployment gates
 
