@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.api.validation import validate_idempotency_key
 from app.core.config import settings
-from app.core.security import current_claims
+from app.core.authorization import permission_dependency
 from app.core.transaction_store import IdempotencyConflict, TransactionResult, TransactionStore
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
@@ -81,6 +81,11 @@ def _to_response(result: TransactionResult) -> TransactionResponse:
 
 def _business_id(claims: dict[str, Any]) -> str:
     """Read tenant identity only from the verified access token."""
+    if claims.get("branch_id") is not None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Business-wide transaction journal requires business-scoped access",
+        )
     value = claims.get("business_id")
     if not isinstance(value, str) or not value.strip():
         raise HTTPException(
@@ -93,7 +98,7 @@ def _business_id(claims: dict[str, Any]) -> str:
 @router.post("", response_model=TransactionResponse, status_code=status.HTTP_201_CREATED)
 def create_transaction(
     payload: TransactionRequest,
-    claims: dict[str, Any] = Depends(current_claims),
+    claims: dict[str, Any] = Depends(permission_dependency("transactions.manage")),
     x_idempotency_key: str | None = Header(default=None),
 ) -> TransactionResponse:
     """Accept a journal entry or replay it; this endpoint does not run the domain operation."""
