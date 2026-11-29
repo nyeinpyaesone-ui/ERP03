@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import signal
 import socket
 from collections.abc import Awaitable, Callable
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -108,8 +110,8 @@ async def reconcile_pos_sale(
             "POS_INVOICE_ITEMS_MISSING", "The POS invoice has no persisted line items"
         )
 
-    line_total = sum((item.line_total for item in items), start=invoice.total * 0)
-    paid_total = sum((payment.amount for payment in payments), start=invoice.paid * 0)
+    line_total = sum((item.line_total for item in items), start=Decimal('0.00'))
+    paid_total = sum((payment.amount for payment in payments), start=Decimal('0.00'))
     if line_total != invoice.total:
         raise PermanentOperationError(
             "POS_INVOICE_TOTAL_MISMATCH",
@@ -121,11 +123,11 @@ async def reconcile_pos_sale(
             "Persisted invoice paid amount does not equal its payment rows",
         )
 
-    expected_quantity: dict[UUID, Any] = {}
-    actual_quantity: dict[UUID, Any] = {}
+    expected_quantity: dict[UUID, Decimal] = {}
+    actual_quantity: dict[UUID, Decimal] = {}
     for item in items:
         expected_quantity[item.product_id] = (
-            expected_quantity.get(item.product_id, item.quantity * 0) + item.quantity
+            expected_quantity.get(item.product_id, Decimal('0.000')) + item.quantity
         )
     for movement in movements:
         if movement.quantity_delta >= 0:
@@ -134,7 +136,7 @@ async def reconcile_pos_sale(
                 "A sale stock movement must decrement stock",
             )
         actual_quantity[movement.product_id] = (
-            actual_quantity.get(movement.product_id, movement.quantity_delta * 0)
+            actual_quantity.get(movement.product_id, Decimal('0.000'))
             - movement.quantity_delta
         )
     if len(movements) != len(items) or actual_quantity != expected_quantity:
@@ -200,10 +202,14 @@ async def _record_failure(
                 error_message=error_message,
                 permanent=permanent,
             )
-    except ConflictError:
-        logger.warning(
-            "operation_worker_failure_record_skipped",
-            extra={"operation_id": operation_id, "worker_id": worker_id},
+    except Exception as exc:
+        logger.error(
+            "operation_worker_failure_record_failed",
+            extra={
+                "operation_id": operation_id,
+                "worker_id": worker_id,
+                "error_type": type(exc).__name__,
+            },
         )
 
 
@@ -284,7 +290,7 @@ async def run_worker() -> None:
         except NotImplementedError:
             pass
 
-    worker_id = f"{socket.gethostname()}:{__import__('os').getpid()}"
+    worker_id = f"{socket.gethostname()}:{os.getpid()}"
     registry = build_default_registry()
     logger.info("operation_worker_started", extra={"worker_id": worker_id})
 
