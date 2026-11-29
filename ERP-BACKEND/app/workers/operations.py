@@ -87,7 +87,7 @@ async def reconcile_pos_sale(
             Invoice.id == invoice_id,
             Invoice.business_id == operation.business_id,
             Invoice.branch_id == operation.branch_id,
-        )
+        ).with_for_update()
     )
     if invoice is None:
         raise PermanentOperationError(
@@ -96,10 +96,10 @@ async def reconcile_pos_sale(
         )
 
     items = (
-        await session.scalars(select(InvoiceItem).where(InvoiceItem.invoice_id == invoice.id))
+        await session.scalars(select(InvoiceItem).where(InvoiceItem.invoice_id == invoice.id).with_for_update())
     ).all()
     payments = (
-        await session.scalars(select(Payment).where(Payment.invoice_id == invoice.id))
+        await session.scalars(select(Payment).where(Payment.invoice_id == invoice.id).with_for_update())
     ).all()
     movements = (
         await session.scalars(
@@ -107,7 +107,7 @@ async def reconcile_pos_sale(
                 StockMovement.reference_type == "invoice",
                 StockMovement.reference_id == invoice.id,
                 StockMovement.movement_type == "sale",
-            )
+            ).with_for_update()
         )
     ).all()
 
