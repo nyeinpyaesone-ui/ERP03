@@ -17,12 +17,10 @@ from app.models.identity import Branch
 from app.services.inventory import adjust_stock
 
 
-MONEY_QUANTUM = Decimal("0.01")
-
 
 def round_money(value: Decimal) -> Decimal:
     """Round ledger money to two decimals using commercial half-up rounding."""
-    return value.quantize(MONEY_QUANTUM, rounding=ROUND_HALF_UP)
+    return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 def calculate_line_amounts(
