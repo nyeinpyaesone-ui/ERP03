@@ -34,13 +34,16 @@ jobs:
       - name: Install dependencies
         run: |
           pip install -r requirements.txt
-          pip install ruff==0.17.1
+          pip install ruff==0.17.1 black==25.1.0
 
       - name: Run ruff check
         run: ruff check app tests alembic
 
       - name: Run ruff format check
         run: ruff format --check app tests alembic
+
+      - name: Run pinned Black check
+        run: black --check app tests alembic
 
       - name: Compile backend
         run: python -m compileall -q app alembic
