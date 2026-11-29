@@ -9,6 +9,7 @@ import pytest
 from app.core.errors import PaymentError
 from app.db.session import SessionFactory
 from app.main import app
+from app.models.audit import AuditLog
 from app.models.erp import Invoice, Payment, Product, StockBalance, StockMovement, Warehouse
 from app.models.identity import Branch
 from app.models.operations import Operation, OperationState
@@ -16,7 +17,11 @@ from app.services import sales as sales_service
 from app.services.bootstrap import bootstrap_business
 from app.services.inventory import adjust_stock as real_adjust_stock
 from app.services.sales import SaleLine, SalePayment, create_pos_sale, sale_operation_id
-from app.workers.operations import build_default_registry, process_next_operation
+from app.workers.operations import (
+    build_default_registry,
+    process_next_operation,
+    reconcile_operation_manually,
+)
 from sqlalchemy import select
 
 pytestmark = pytest.mark.integration  # migrated DB provisioned by conftest (SQLite or PostgreSQL)
@@ -478,7 +483,7 @@ async def test_pos_sale_idempotency_replays_same_invoice_without_double_stock():
 
 
 @pytest.mark.asyncio
-async def test_pos_worker_reconciles_existing_sale_without_replaying_side_effects():
+async def test_manual_pos_reconciliation_is_audited_and_side_effect_safe():
     business, branch, warehouse, _user = await _bootstrap("WORKERPOS")
     async with SessionFactory() as session, session.begin():
         product = Product(
@@ -521,16 +526,20 @@ async def test_pos_worker_reconciles_existing_sale_without_replaying_side_effect
         )
         assert operation is not None
         assert operation.payload_json["invoice_id"] == str(sale.invoice_id)
-        operation.state = OperationState.PENDING
+        operation.state = OperationState.RECONCILIATION_REQUIRED
         operation.result_json = None
         operation.committed_at = None
         operation.claimed_at = None
         operation.claimed_by = None
         operation.backoff_until = None
-        operation.retry_count = 0
+        operation.error_code = "INJECTED_RECONCILIATION"
+        operation.retry_count = operation.max_retries
 
-    assert await process_next_operation(
-        registry=build_default_registry(), worker_id="pos-recovery-test"
+    await reconcile_operation_manually(
+        operation_id,
+        operator="integration-operator",
+        reason="Verified invoice, payment and stock evidence for controlled recovery",
+        confirm=True,
     )
 
     async with SessionFactory() as session:
@@ -555,7 +564,15 @@ async def test_pos_worker_reconciles_existing_sale_without_replaying_side_effect
                 )
             )
         ).all()
+        audit = await session.scalar(
+            select(AuditLog).where(
+                AuditLog.action == "operation.reconcile",
+                AuditLog.resource_id == operation_id,
+            )
+        )
 
+    assert audit is not None
+    assert audit.metadata_json["operator"] == "integration-operator"
     assert operation is not None and operation.state == OperationState.COMMITTED
     assert operation.result_json["invoice_id"] == str(sale.invoice_id)
     assert balance is not None and balance.quantity == Decimal("3")
