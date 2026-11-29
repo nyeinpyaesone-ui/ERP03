@@ -1,0 +1,34 @@
+# Operation reconciliation worker
+
+## Runtime
+The worker is a separate process in the existing modular monolith. It uses the same backend image and PostgreSQL database as the API, with `PROCESS_ROLE=worker` to cap its connection pool at two connections plus two overflow connections.
+
+Run locally from `ERP-BACKEND`:
+
+```bash
+ENVIRONMENT=development PROCESS_ROLE=worker DATABASE_URL=postgresql+asyncpg://... python -m app.workers.operations
+```
+
+Kubernetes runs one `erp03-operation-worker` Deployment by default. It has no SQLite PVC mount and does not use Redis for durable operation state. SIGTERM/SIGINT stops polling and closes the SQLAlchemy engine; in-flight transactions roll back and remain recoverable after the lease expires.
+
+## Handler contract
+- Every operation type must be explicitly registered.
+- A handler receives the claimed operation and the same PostgreSQL session/transaction used for its domain reads and writes.
+- Successful handler work and the operation's COMMITTED result are committed in one PostgreSQL transaction.
+- A transient exception rolls back handler work, then records FAILED with bounded exponential backoff in a separate transaction.
+- A permanent domain inconsistency or missing handler moves the operation to RECONCILIATION_REQUIRED for operator review.
+- The worker never replays a payment or stock decrement as a generic retry.
+
+## POS recovery
+The synchronous POS API commits invoice, invoice items, payments, stock movements and operation result atomically. The registered `pos.sale` handler is intentionally a read-only reconciliation handler: it verifies invoice identity, line totals, payment totals and stock movements, then commits the operation result. It does not create financial or inventory side effects. A pending POS operation with missing or inconsistent domain rows is escalated for manual reconciliation.
+
+## Recovery controls
+- PostgreSQL row locks and worker leases prevent concurrent claims.
+- Heartbeats renew live leases; stale PROCESSING rows are reclaimed after the configured timeout.
+- A handler failure rolls back its domain transaction before retry metadata is written.
+- Unregistered operation types and permanent invariant violations are never retried automatically.
+- Inspect `operations` by `operation_id`, `state`, `retry_count`, `error_code`, `claimed_by` and timestamps before any manual recovery.
+- Do not manually set an operation to COMMITTED unless the invoice, payment and stock evidence reconciles.
+
+## Production gate
+The manifest is an implementation artifact, not deployment evidence. Do not deploy this worker to production until the PostgreSQL concurrency, restart, ambiguous-commit, rollback and staging recovery tests pass and the PRs have independent review.
