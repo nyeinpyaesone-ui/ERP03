@@ -216,6 +216,9 @@ class OperationService:
         operation.state = OperationState.PROCESSING
         operation.claimed_at = datetime.now(UTC)
         operation.claimed_by = self.worker_id
+        operation.backoff_until = None
+        operation.error_code = None
+        operation.error_message = None
         operation.updated_at = datetime.now(UTC)
         await self.session.flush()
         self._record_transition(operation, previous_state, OperationState.PROCESSING.value)
@@ -310,6 +313,9 @@ class OperationService:
         operation.updated_at = datetime.now(UTC)
         operation.claimed_at = None
         operation.claimed_by = None
+        operation.backoff_until = None
+        operation.error_code = None
+        operation.error_message = None
         await self.session.flush()
         self._record_transition(operation, previous_state, OperationState.COMMITTED.value)
 
@@ -416,11 +422,10 @@ class OperationService:
     # ------------------------------------------------------------------ reconcile
 
     async def reconcile_stale(self, *, stale_after_seconds: int = 300) -> list[Operation]:
-        """Reclaim operations stuck in PROCESSING (worker died mid-flight).
+        """Recover expired worker leases with bounded retries and terminal escalation.
 
-        Returns the list of operations reset to PENDING so another worker
-        can pick them up. Safe under multiple replicas via the same
-        conditional-claim pattern.
+        A process crash is a failed attempt too: increment the retry count,
+        apply exponential backoff, and stop automatic claims at max_retries.
         """
         cutoff = datetime.now(UTC) - timedelta(seconds=stale_after_seconds)
         bind = self.session.get_bind()
@@ -437,18 +442,38 @@ class OperationService:
         )
         ids = [row[0] for row in result.all()]
         recovered: list[Operation] = []
+        now = datetime.now(UTC)
         for op_id in ids:
             operation = await self.session.get(Operation, op_id)
-            if operation is None:
+            if operation is None or operation.state != OperationState.PROCESSING:
                 continue
-            operation.state = OperationState.PENDING
+            previous_state = operation.state.value
+            operation.retry_count += 1
             operation.claimed_at = None
             operation.claimed_by = None
-            operation.updated_at = datetime.now(UTC)
+            operation.updated_at = now
+            operation.error_code = "WORKER_LEASE_EXPIRED"
+
+            if operation.retry_count >= operation.max_retries:
+                operation.state = OperationState.RECONCILIATION_REQUIRED
+                operation.error_message = (
+                    "Worker lease expired; retry limit reached; operator review required"
+                )
+                operation.backoff_until = None
+            else:
+                operation.state = OperationState.FAILED
+                operation.error_message = (
+                    "Worker lease expired; operation will retry after bounded backoff"
+                )
+                backoff_seconds = min(2**operation.retry_count, 3600)
+                operation.backoff_until = now + timedelta(seconds=backoff_seconds)
+
             recovered.append(operation)
+
         await self.session.flush()
         for operation in recovered:
             self._record_transition(
-                operation, OperationState.PROCESSING.value, OperationState.PENDING.value
+                operation, OperationState.PROCESSING.value, operation.state.value
             )
+            record_operation_retry(operation.operation_type, "WORKER_LEASE_EXPIRED")
         return recovered
