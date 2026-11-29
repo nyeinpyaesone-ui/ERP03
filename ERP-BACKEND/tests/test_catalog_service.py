@@ -7,6 +7,7 @@ import pytest
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError, SaleValidationError
 from app.db.session import SessionFactory
 from app.models.erp import StockBalance
+from app.models.identity import Branch
 from app.services.bootstrap import bootstrap_business
 from app.services.catalog import (
     create_customer,
@@ -210,3 +211,65 @@ def select_balance(product_id, warehouse_id):
         .where(StockBalance.product_id == product_id)
         .where(StockBalance.warehouse_id == warehouse_id)
     )
+
+@pytest.mark.asyncio
+async def test_branch_scoped_catalog_reads_and_writes_cannot_cross_branches_or_tenants():
+    business, branch_a, _warehouse, _user = await _bootstrap("BRANCHSEC")
+    other_business, other_branch, _other_warehouse, _other_user = await _bootstrap("BRANCHSECOTHER")
+    branch_b = Branch(
+        id=uuid4(),
+        business_id=business.id,
+        name="Second Branch",
+        code=f"BR-{uuid4().hex[:6]}",
+        active=True,
+    )
+    async with SessionFactory() as session, session.begin():
+        session.add(branch_b)
+        await session.flush()
+        product_a = await create_product(
+            session,
+            claims={"branch_id": str(branch_a.id)},
+            business_id=business.id,
+            branch_id=branch_a.id,
+            sku=f"A-{uuid4().hex[:6]}",
+            name="Branch A item",
+            sale_price=Decimal("10.00"),
+        )
+        product_b = await create_product(
+            session,
+            claims={},
+            business_id=business.id,
+            branch_id=branch_b.id,
+            sku=f"B-{uuid4().hex[:6]}",
+            name="Branch B item",
+            sale_price=Decimal("10.00"),
+        )
+        with pytest.raises(NotFoundError, match="Branch not found"):
+            await create_product(
+                session,
+                claims={},
+                business_id=business.id,
+                branch_id=other_branch.id,
+                sku=f"X-{uuid4().hex[:6]}",
+                name="Foreign tenant branch",
+                sale_price=Decimal("10.00"),
+            )
+
+    async with SessionFactory() as session, session.begin():
+        branch_page = await list_products(
+            session, business_id=business.id, branch_id=branch_a.id
+        )
+        assert [item.id for item in branch_page.items] == [product_a.id]
+        with pytest.raises(NotFoundError, match="Product not found"):
+            await set_product_active(
+                session,
+                business_id=business.id,
+                product_id=product_b.id,
+                active=False,
+                branch_id=branch_a.id,
+            )
+        foreign_page = await list_products(
+            session, business_id=other_business.id, branch_id=other_branch.id
+        )
+        assert foreign_page.total == 0
+\n
