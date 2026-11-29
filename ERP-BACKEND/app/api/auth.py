@@ -1,6 +1,6 @@
 """Authentication endpoints: credential exchange, registration, and current-principal lookup."""
 
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
@@ -9,7 +9,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.dependencies import Claims
 from app.core.security import create_access_token, hash_password, verify_password
 from app.db.session import get_db_session
-from app.models.identity import Business, Permission, Role, User, role_permissions, user_roles
+from app.models.identity import (
+    Branch,
+    Business,
+    Permission,
+    Role,
+    User,
+    role_permissions,
+    user_roles,
+)
 from app.schemas.auth import (
     AuthenticatedUser,
     LoginRequest,
@@ -57,8 +65,43 @@ async def login(
 
 
 @router.get("/me")
-async def me(claims: Claims) -> dict:
-    """Return the verified JWT claims for the current principal."""
+async def me(
+    claims: Claims,
+    session: AsyncSession = Depends(get_db_session),
+) -> dict:
+    """Return claims only while the user, business, and claimed branch remain active."""
+    try:
+        user_id = UUID(claims["sub"])
+        business_id = UUID(claims["business_id"])
+        branch_id = UUID(claims["branch_id"]) if claims.get("branch_id") else None
+    except (KeyError, ValueError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid authorization claims",
+        ) from exc
+
+    stmt = (
+        select(User.id)
+        .join(Business, Business.id == User.business_id)
+        .where(
+            User.id == user_id,
+            User.business_id == business_id,
+            User.active.is_(True),
+            Business.id == business_id,
+            Business.active.is_(True),
+        )
+    )
+    if branch_id is not None:
+        stmt = stmt.join(Branch, Branch.id == User.branch_id).where(
+            User.branch_id == branch_id,
+            Branch.business_id == business_id,
+            Branch.active.is_(True),
+        )
+    if await session.scalar(stmt) is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Principal is no longer active",
+        )
     return claims
 
 
