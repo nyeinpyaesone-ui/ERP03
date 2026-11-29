@@ -20,6 +20,7 @@ from app.workers.operations import (
 from pydantic import ValidationError
 from sqlalchemy import delete, select
 
+
 @pytest.fixture(autouse=True)
 async def _clean_operations():
     """Remove all operations after each test so tests stay isolated."""
