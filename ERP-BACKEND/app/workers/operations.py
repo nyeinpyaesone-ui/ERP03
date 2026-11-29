@@ -1,0 +1,312 @@
+"""Durable PostgreSQL operation reconciliation worker.
+
+POS domain mutations remain synchronous and atomic. This worker only reconciles
+persisted operations through registered, idempotent handlers; it never uses
+Redis or the legacy SQLite journal as financial state.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import signal
+import socket
+from collections.abc import Awaitable, Callable
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import settings
+from app.core.errors import ConflictError
+from app.db.session import SessionFactory, engine
+from app.models.erp import Invoice, InvoiceItem, Payment, StockMovement
+from app.models.operations import Operation
+from app.services.orchestration import OperationService
+
+logger = logging.getLogger("erp03.operation_worker")
+
+OperationHandler = Callable[[AsyncSession, Operation], Awaitable[dict[str, Any]]]
+
+
+class PermanentOperationError(Exception):
+    """A domain inconsistency that requires operator reconciliation, not retry."""
+
+    def __init__(self, error_code: str, message: str) -> None:
+        super().__init__(message)
+        self.error_code = error_code
+
+
+class OperationHandlerRegistry:
+    """Explicit mapping from durable operation types to async domain handlers."""
+
+    def __init__(self) -> None:
+        self._handlers: dict[str, OperationHandler] = {}
+
+    def register(self, operation_type: str, handler: OperationHandler) -> None:
+        key = operation_type.strip()
+        if not key:
+            raise ValueError("operation_type must not be blank")
+        if key in self._handlers:
+            raise ValueError(f"handler already registered for {key}")
+        self._handlers[key] = handler
+
+    def get(self, operation_type: str) -> OperationHandler | None:
+        return self._handlers.get(operation_type)
+
+
+async def reconcile_pos_sale(
+    session: AsyncSession, operation: Operation
+) -> dict[str, Any]:
+    """Verify an already-committed POS sale without replaying financial side effects.
+
+    POS invoice, payment, stock and operation rows are created in one PostgreSQL
+    transaction. A pending operation is therefore reconciled by verifying those
+    rows; the worker must never decrement stock or create a second payment.
+    """
+    raw_invoice_id = operation.payload_json.get("invoice_id")
+    try:
+        invoice_id = UUID(str(raw_invoice_id))
+    except (TypeError, ValueError):
+        raise PermanentOperationError(
+            "POS_INVOICE_ID_MISSING",
+            "POS operation has no valid persisted invoice identity",
+        ) from None
+
+    invoice = await session.scalar(
+        select(Invoice).where(
+            Invoice.id == invoice_id,
+            Invoice.business_id == operation.business_id,
+            Invoice.branch_id == operation.branch_id,
+        )
+    )
+    if invoice is None:
+        raise PermanentOperationError(
+            "POS_INVOICE_NOT_FOUND",
+            "The invoice for this POS operation is missing or outside its tenant scope",
+        )
+
+    items = (
+        await session.scalars(select(InvoiceItem).where(InvoiceItem.invoice_id == invoice.id))
+    ).all()
+    payments = (
+        await session.scalars(select(Payment).where(Payment.invoice_id == invoice.id))
+    ).all()
+    movements = (
+        await session.scalars(
+            select(StockMovement).where(
+                StockMovement.reference_type == "invoice",
+                StockMovement.reference_id == invoice.id,
+                StockMovement.movement_type == "sale",
+            )
+        )
+    ).all()
+
+    if not items:
+        raise PermanentOperationError(
+            "POS_INVOICE_ITEMS_MISSING", "The POS invoice has no persisted line items"
+        )
+
+    line_total = sum((item.line_total for item in items), start=invoice.total * 0)
+    paid_total = sum((payment.amount for payment in payments), start=invoice.paid * 0)
+    if line_total != invoice.total:
+        raise PermanentOperationError(
+            "POS_INVOICE_TOTAL_MISMATCH",
+            "Persisted invoice total does not equal the sum of invoice line totals",
+        )
+    if paid_total != invoice.paid:
+        raise PermanentOperationError(
+            "POS_PAYMENT_TOTAL_MISMATCH",
+            "Persisted invoice paid amount does not equal its payment rows",
+        )
+
+    expected_quantity: dict[UUID, Any] = {}
+    actual_quantity: dict[UUID, Any] = {}
+    for item in items:
+        expected_quantity[item.product_id] = (
+            expected_quantity.get(item.product_id, item.quantity * 0) + item.quantity
+        )
+    for movement in movements:
+        if movement.quantity_delta >= 0:
+            raise PermanentOperationError(
+                "POS_STOCK_MOVEMENT_DIRECTION",
+                "A sale stock movement must decrement stock",
+            )
+        actual_quantity[movement.product_id] = (
+            actual_quantity.get(movement.product_id, movement.quantity_delta * 0)
+            - movement.quantity_delta
+        )
+    if len(movements) != len(items) or actual_quantity != expected_quantity:
+        raise PermanentOperationError(
+            "POS_STOCK_MOVEMENT_MISMATCH",
+            "Persisted sale stock movements do not match invoice item quantities",
+        )
+
+    return {
+        "invoice_id": str(invoice.id),
+        "total": str(invoice.total),
+        "paid": str(invoice.paid),
+        "balance": str(invoice.total - invoice.paid),
+    }
+
+
+def build_default_registry() -> OperationHandlerRegistry:
+    registry = OperationHandlerRegistry()
+    registry.register("pos.sale", reconcile_pos_sale)
+    return registry
+
+
+async def _heartbeat_loop(operation_id: str, worker_id: str) -> None:
+    while True:
+        await asyncio.sleep(settings.operation_worker_heartbeat_seconds)
+        try:
+            async with SessionFactory() as session, session.begin():
+                await OperationService(session, worker_id=worker_id).heartbeat(operation_id)
+        except ConflictError:
+            logger.warning(
+                "operation_worker_lease_lost",
+                extra={"operation_id": operation_id, "worker_id": worker_id},
+            )
+            return
+        except Exception as exc:
+            logger.warning(
+                "operation_worker_heartbeat_failed",
+                extra={
+                    "operation_id": operation_id,
+                    "worker_id": worker_id,
+                    "error_type": type(exc).__name__,
+                },
+            )
+
+
+async def _record_failure(
+    operation_id: str,
+    worker_id: str,
+    *,
+    error_code: str,
+    error_message: str,
+    permanent: bool,
+) -> None:
+    try:
+        async with SessionFactory() as session, session.begin():
+            service = OperationService(session, worker_id=worker_id)
+            operation = await service.get_operation(operation_id)
+            if operation is None:
+                return
+            await service.fail_operation(
+                operation,
+                error_code=error_code,
+                error_message=error_message,
+                permanent=permanent,
+            )
+    except ConflictError:
+        logger.warning(
+            "operation_worker_failure_record_skipped",
+            extra={"operation_id": operation_id, "worker_id": worker_id},
+        )
+
+
+async def process_next_operation(
+    *,
+    registry: OperationHandlerRegistry,
+    worker_id: str,
+) -> bool:
+    """Claim and process one operation; return False when the queue is empty."""
+    async with SessionFactory() as session, session.begin():
+        service = OperationService(session, worker_id=worker_id)
+        await service.reconcile_stale(
+            stale_after_seconds=settings.operation_worker_stale_seconds
+        )
+        operation = await service.claim_next()
+        operation_id = operation.operation_id if operation is not None else None
+
+    if operation_id is None:
+        return False
+
+    handler = registry.get(operation.operation_type)
+    if handler is None:
+        await _record_failure(
+            operation_id,
+            worker_id,
+            error_code="UNHANDLED_OPERATION_TYPE",
+            error_message="No registered handler exists for this operation type",
+            permanent=True,
+        )
+        return True
+
+    heartbeat = asyncio.create_task(_heartbeat_loop(operation_id, worker_id))
+    try:
+        async with SessionFactory() as session, session.begin():
+            service = OperationService(session, worker_id=worker_id)
+            current = await service.get_operation(operation_id)
+            if current is None:
+                raise PermanentOperationError(
+                    "OPERATION_DISAPPEARED", "Claimed operation no longer exists"
+                )
+            result = await handler(session, current)
+            await service.commit_operation(current, result=result)
+    except PermanentOperationError as exc:
+        await _record_failure(
+            operation_id,
+            worker_id,
+            error_code=exc.error_code,
+            error_message=str(exc),
+            permanent=True,
+        )
+    except Exception as exc:
+        logger.error(
+            "operation_worker_handler_failed",
+            extra={"operation_id": operation_id, "worker_id": worker_id,
+                   "error_type": type(exc).__name__},
+        )
+        await _record_failure(
+            operation_id,
+            worker_id,
+            error_code="OPERATION_HANDLER_FAILED",
+            error_message="Operation handler failed; inspect worker diagnostics",
+            permanent=False,
+        )
+    finally:
+        heartbeat.cancel()
+        await asyncio.gather(heartbeat, return_exceptions=True)
+
+    return True
+
+
+async def run_worker() -> None:
+    """Run the polling worker with graceful SIGINT/SIGTERM shutdown."""
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for signum in (signal.SIGINT, signal.SIGTERM):
+        try:
+            loop.add_signal_handler(signum, stop.set)
+        except NotImplementedError:
+            pass
+
+    worker_id = f"{socket.gethostname()}:{__import__('os').getpid()}"
+    registry = build_default_registry()
+    logger.info("operation_worker_started", extra={"worker_id": worker_id})
+
+    try:
+        while not stop.is_set():
+            processed = await process_next_operation(
+                registry=registry,
+                worker_id=worker_id,
+            )
+            if not processed:
+                try:
+                    await asyncio.wait_for(
+                        stop.wait(),
+                        timeout=settings.operation_worker_poll_seconds,
+                    )
+                except TimeoutError:
+                    pass
+    finally:
+        await engine.dispose()
+        logger.info("operation_worker_stopped", extra={"worker_id": worker_id})
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=settings.log_level)
+    asyncio.run(run_worker())
