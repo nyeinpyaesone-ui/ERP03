@@ -116,5 +116,9 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install frontend dependencies
         run: npm ci --no-audit --no-fund
+      - name: Lint frontend
+        run: npm run lint
+      - name: Test frontend
+        run: npm test
       - name: Build frontend
         run: VITE_API_BASE_URL=/api npm run build
