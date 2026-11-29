@@ -135,7 +135,7 @@ def create_transaction(
 @router.get("/{transaction_id}", response_model=TransactionResponse)
 def get_transaction(
     transaction_id: str,
-    claims: dict[str, Any] = Depends(current_claims),
+    claims: dict[str, Any] = Depends(transaction_access),
 ) -> TransactionResponse:
     """Return a journal entry owned by the authenticated caller's business."""
     business_id = _business_id(claims)
