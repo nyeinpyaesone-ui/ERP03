@@ -6,3 +6,4 @@ pytest-cov==7.1.0
 mypy==2.4.1
 fakeredis==2.40.0
 httpx==0.28.1
+black==26.10.1
