@@ -25,9 +25,25 @@ jobs:
         working-directory: infra/terraform
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e
-        with:
-          terraform_version: "1.13.4"
+      - name: Install pinned Terraform
+        env:
+          TERRAFORM_VERSION: "1.13.4"
+        run: |
+          set -Eeuo pipefail
+          workdir="$(mktemp -d)"
+          trap 'rm -rf "$workdir"' EXIT
+          archive="terraform_${TERRAFORM_VERSION}_linux_amd64.zip"
+          base_url="https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}"
+          curl --fail --show-error --location --retry 3 --retry-all-errors \
+            --retry-delay 2 --connect-timeout 15 --max-time 120 \
+            --output "$workdir/$archive" "$base_url/$archive"
+          curl --fail --show-error --location --retry 3 --retry-all-errors \
+            --retry-delay 2 --connect-timeout 15 --max-time 120 \
+            --output "$workdir/SHA256SUMS" "$base_url/terraform_${TERRAFORM_VERSION}_SHA256SUMS"
+          (cd "$workdir" && grep " $archive$" SHA256SUMS | sha256sum --check -)
+          unzip -q "$workdir/$archive" -d "$workdir"
+          sudo install -m 0755 "$workdir/terraform" /usr/local/bin/terraform
+          terraform version
       - run: terraform fmt -check -recursive
       - run: terraform init -backend=false
       - run: terraform validate
@@ -38,7 +54,23 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - uses: imranismail/setup-kustomize@2ba527d4d055ab63514ba50a99456fc35684947f
+      - name: Install pinned Kustomize
+        env:
+          KUSTOMIZE_VERSION: "5.7.1"
+          KUSTOMIZE_SHA256: "ea375e7372f9aa029129d4b2d16c66b7750b7f1213c4f66f910d981c895818d8"
+        run: |
+          set -Eeuo pipefail
+          workdir="$(mktemp -d)"
+          trap 'rm -rf "$workdir"' EXIT
+          archive="kustomize_v${KUSTOMIZE_VERSION}_linux_amd64.tar.gz"
+          url="https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v${KUSTOMIZE_VERSION}/${archive}"
+          curl --fail --show-error --location --retry 3 --retry-all-errors \
+            --retry-delay 2 --connect-timeout 15 --max-time 120 \
+            --output "$workdir/$archive" "$url"
+          echo "${KUSTOMIZE_SHA256}  $workdir/$archive" | sha256sum --check -
+          tar -xzf "$workdir/$archive" -C "$workdir" kustomize
+          sudo install -m 0755 "$workdir/kustomize" /usr/local/bin/kustomize
+          kustomize version
       - run: kustomize build infra/kubernetes/overlays/dev
       - run: kustomize build infra/kubernetes/overlays/staging
       - run: kustomize build infra/kubernetes/overlays/production
@@ -80,8 +112,23 @@ jobs:
           sudo install -m 0755 "$workdir/conftest" /usr/local/bin/conftest
           conftest --version
 
-      - name: Set up Kustomize
-        uses: imranismail/setup-kustomize@2ba527d4d055ab63514ba50a99456fc35684947f
+        - name: Install pinned Kustomize
+          env:
+            KUSTOMIZE_VERSION: "5.7.1"
+            KUSTOMIZE_SHA256: "ea375e7372f9aa029129d4b2d16c66b7750b7f1213c4f66f910d981c895818d8"
+          run: |
+            set -Eeuo pipefail
+            workdir="$(mktemp -d)"
+            trap 'rm -rf "$workdir"' EXIT
+            archive="kustomize_v${KUSTOMIZE_VERSION}_linux_amd64.tar.gz"
+            url="https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v${KUSTOMIZE_VERSION}/${archive}"
+            curl --fail --show-error --location --retry 3 --retry-all-errors \
+              --retry-delay 2 --connect-timeout 15 --max-time 120 \
+              --output "$workdir/$archive" "$url"
+            echo "${KUSTOMIZE_SHA256}  $workdir/$archive" | sha256sum --check -
+            tar -xzf "$workdir/$archive" -C "$workdir" kustomize
+            sudo install -m 0755 "$workdir/kustomize" /usr/local/bin/kustomize
+            kustomize version
 
       - name: Validate rendered Kubernetes policies
         shell: bash
