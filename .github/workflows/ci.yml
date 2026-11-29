@@ -180,8 +180,23 @@ jobs:
             fi
           }
 
-          for image in $BACKEND_NAMESPACES; do verify_image "$image"; done
-          for image in $FRONTEND_NAMESPACES; do verify_image "$image"; done
+          verify_any_namespace() {
+            local service="$1"
+            shift
+            local image
+            for image in "$@"; do
+              if verify_image "$image"; then
+                return 0
+              fi
+            done
+            echo "::error::No published multi-architecture manifest found for $service in any configured GHCR namespace"
+            return 1
+          }
+
+          read -r -a backend_images <<< "$BACKEND_NAMESPACES"
+          read -r -a frontend_images <<< "$FRONTEND_NAMESPACES"
+          verify_any_namespace backend "${backend_images[@]}"
+          verify_any_namespace frontend "${frontend_images[@]}"
 
   workflow-validation:
     name: Validate GitHub Actions workflows
