@@ -213,6 +213,90 @@ async def _record_failure(
         )
 
 
+async def _execute_claimed_operation(
+    operation_id: str,
+    *,
+    worker_id: str,
+    handler: OperationHandler,
+) -> None:
+    heartbeat = asyncio.create_task(_heartbeat_loop(operation_id, worker_id))
+    try:
+        async with SessionFactory() as session, session.begin():
+            service = OperationService(session, worker_id=worker_id)
+            current = await service.get_operation(operation_id)
+            if current is None:
+                raise PermanentOperationError(
+                    "OPERATION_DISAPPEARED", "Claimed operation no longer exists"
+                )
+            result = await handler(session, current)
+            await service.commit_operation(current, result=result)
+    except PermanentOperationError as exc:
+        await _record_failure(
+            operation_id,
+            worker_id,
+            error_code=exc.error_code,
+            error_message=str(exc),
+            permanent=True,
+        )
+    except Exception as exc:
+        logger.error(
+            "operation_worker_handler_failed",
+            extra={
+                "operation_id": operation_id,
+                "worker_id": worker_id,
+                "error_type": type(exc).__name__,
+            },
+        )
+        await _record_failure(
+            operation_id,
+            worker_id,
+            error_code="OPERATION_HANDLER_FAILED",
+            error_message="Operation handler failed; inspect worker diagnostics",
+            permanent=False,
+        )
+    finally:
+        heartbeat.cancel()
+        await asyncio.gather(heartbeat, return_exceptions=True)
+
+
+async def reconcile_operation_manually(
+    operation_id: str,
+    *,
+    operator: str,
+    reason: str,
+    confirm: bool,
+) -> None:
+    """Run one audited handler attempt for a manually approved operation."""
+    if not confirm:
+        raise ValueError("manual reconciliation requires explicit confirmation")
+    worker_id = f"manual:{operator.strip()}"
+    registry = build_default_registry()
+    async with SessionFactory() as session, session.begin():
+        service = OperationService(session, worker_id=worker_id)
+        operation = await service.claim_for_manual_reconciliation(
+            operation_id,
+            operator=operator,
+            reason=reason,
+        )
+        operation_type = operation.operation_type
+
+    handler = registry.get(operation_type)
+    if handler is None:
+        await _record_failure(
+            operation_id,
+            worker_id,
+            error_code="UNHANDLED_OPERATION_TYPE",
+            error_message="No registered handler exists for this operation type",
+            permanent=True,
+        )
+        return
+    await _execute_claimed_operation(
+        operation_id,
+        worker_id=worker_id,
+        handler=handler,
+    )
+
+
 async def process_next_operation(
     *,
     registry: OperationHandlerRegistry,
@@ -241,42 +325,11 @@ async def process_next_operation(
         )
         return True
 
-    heartbeat = asyncio.create_task(_heartbeat_loop(operation_id, worker_id))
-    try:
-        async with SessionFactory() as session, session.begin():
-            service = OperationService(session, worker_id=worker_id)
-            current = await service.get_operation(operation_id)
-            if current is None:
-                raise PermanentOperationError(
-                    "OPERATION_DISAPPEARED", "Claimed operation no longer exists"
-                )
-            result = await handler(session, current)
-            await service.commit_operation(current, result=result)
-    except PermanentOperationError as exc:
-        await _record_failure(
-            operation_id,
-            worker_id,
-            error_code=exc.error_code,
-            error_message=str(exc),
-            permanent=True,
-        )
-    except Exception as exc:
-        logger.error(
-            "operation_worker_handler_failed",
-            extra={"operation_id": operation_id, "worker_id": worker_id,
-                   "error_type": type(exc).__name__},
-        )
-        await _record_failure(
-            operation_id,
-            worker_id,
-            error_code="OPERATION_HANDLER_FAILED",
-            error_message="Operation handler failed; inspect worker diagnostics",
-            permanent=False,
-        )
-    finally:
-        heartbeat.cancel()
-        await asyncio.gather(heartbeat, return_exceptions=True)
-
+    await _execute_claimed_operation(
+        operation_id,
+        worker_id=worker_id,
+        handler=handler,
+    )
     return True
 
 
@@ -313,6 +366,35 @@ async def run_worker() -> None:
         logger.info("operation_worker_stopped", extra={"worker_id": worker_id})
 
 
-if __name__ == "__main__":
+def main() -> None:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="ERP03 durable operation worker")
+    subparsers = parser.add_subparsers(dest="command")
+    reconcile = subparsers.add_parser(
+        "reconcile", help="run one operator-approved reconciliation attempt"
+    )
+    reconcile.add_argument("--operation-id", required=True)
+    reconcile.add_argument("--operator", required=True)
+    reconcile.add_argument("--reason", required=True)
+    reconcile.add_argument("--confirm", action="store_true")
+    args = parser.parse_args()
+
     logging.basicConfig(level=settings.log_level)
+    if args.command == "reconcile":
+        if not args.confirm:
+            parser.error("reconcile requires --confirm")
+        asyncio.run(
+            reconcile_operation_manually(
+                args.operation_id,
+                operator=args.operator,
+                reason=args.reason,
+                confirm=args.confirm,
+            )
+        )
+        return
     asyncio.run(run_worker())
+
+
+if __name__ == "__main__":
+    main()
