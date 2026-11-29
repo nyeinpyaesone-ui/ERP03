@@ -211,6 +211,7 @@ def select_balance(product_id, warehouse_id):
         .where(StockBalance.warehouse_id == warehouse_id)
     )
 
+
 @pytest.mark.asyncio
 async def test_catalog_and_receiving_writes_reject_foreign_tenant_branches():
     tenant_a, _branch_a, _warehouse_a, _user_a = await _bootstrap("TENANTA")
