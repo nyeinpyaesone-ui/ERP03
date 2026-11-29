@@ -405,6 +405,7 @@ async def test_stale_worker_cannot_commit_after_operation_is_reclaimed():
             operation = await new_service.get_operation("orch-fence-001")
             assert operation is not None
             operation.backoff_until = datetime.now(UTC) - timedelta(seconds=1)
+            await session.flush()
             reclaimed = await new_service.claim_next()
             assert reclaimed is not None
             assert reclaimed.claimed_by == "worker-b"
