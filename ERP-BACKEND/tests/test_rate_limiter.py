@@ -135,3 +135,38 @@ async def test_rate_limit_returns_429_after_threshold():
         statuses.clear()
         await mw(scope, None, capture_send)
         assert 429 in statuses
+
+@pytest.mark.asyncio
+async def test_unverified_jwt_cannot_select_another_tenants_rate_limit_bucket():
+    """Forged tenant claims must fall back to the client IP partition."""
+    import jwt
+
+    with patch("redis.asyncio.from_url") as mock_redis:
+        redis_client = AsyncMock()
+        mock_redis.return_value = redis_client
+        pipeline = MagicMock()
+        pipeline.zremrangebyscore = AsyncMock()
+        pipeline.zcard = AsyncMock()
+        pipeline.zadd = AsyncMock()
+        pipeline.expire = AsyncMock()
+        pipeline.execute = AsyncMock(return_value=[None, 0])
+        redis_client.pipeline = MagicMock(return_value=pipeline)
+
+        middleware = RedisRateLimitMiddleware(_noop_app, redis_url="redis://localhost:6379/0")
+        middleware.redis = redis_client
+        forged = jwt.encode(
+            {"business_id": "another-business"},
+            "attacker-controlled-secret",
+            algorithm="HS256",
+        )
+        scope = {
+            "type": "http",
+            "client": ("192.0.2.10", 0),
+            "headers": [(b"authorization", f"Bearer {forged}".encode())],
+        }
+
+        await middleware(scope, None, None)
+
+        bucket = pipeline.zadd.call_args.args[0]
+        assert bucket == "ratelimit:192.0.2.10"
+\n
