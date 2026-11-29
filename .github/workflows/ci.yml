@@ -225,5 +225,11 @@ jobs:
             "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${archive}"
           echo "${ACTIONLINT_SHA256}  $workdir/$archive" | sha256sum --check -
           tar -xzf "$workdir/$archive" -C "$workdir" actionlint
-          "$workdir/actionlint" -shellcheck=off .github/workflows/policy.yml .github/workflows/iac.yml
+          mapfile -d '' workflow_files < <(find .github/workflows -type f \\( -name '*.yml' -o -name '*.yaml' \\) -print0 | sort -z)
+          if [[ "${#workflow_files[@]}" -eq 0 ]]; then
+            echo "::error::No GitHub Actions workflow files found"
+            exit 1
+          fi
+          printf 'Validating %s workflow files with actionlint\\n' "${#workflow_files[@]}"
+          "$workdir/actionlint" -shellcheck=off "${workflow_files[@]}"
 
