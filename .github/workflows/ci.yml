@@ -116,5 +116,135 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install frontend dependencies
         run: npm ci --no-audit --no-fund
+      - name: Lint frontend
+        run: npm run lint
+      - name: Test frontend
+        run: npm test
       - name: Build frontend
         run: VITE_API_BASE_URL=/api npm run build
+
+  verify-published-images:
+    name: Verify published GHCR manifests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: read
+    steps:
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify published backend and frontend manifests
+        env:
+          BACKEND_NAMESPACES: "ghcr.io/nyeinpyaesone-ui/erp03-backend ghcr.io/powerrangeranikg/erp03-backend"
+          FRONTEND_NAMESPACES: "ghcr.io/nyeinpyaesone-ui/erp03-frontend ghcr.io/powerrangeranikg/erp03-frontend"
+        run: |
+          set -Eeuo pipefail
+
+          verify_image() {
+            local image="$1"
+            local found=0
+            local tag reference inspection digest raw
+            for tag in v1.0.0 latest; do
+              reference="${image}:${tag}"
+              if ! inspection="$(docker buildx imagetools inspect "$reference" 2>&1)"; then
+                echo "Not published: $reference"
+                continue
+              fi
+
+              digest="$(awk '$1 == "Digest:" { print $2; exit }' <<< "$inspection")"
+              if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+                echo "::error::Invalid registry digest for $reference"
+                exit 1
+              fi
+              raw="$(docker buildx imagetools inspect --raw "$reference")"
+              jq -e '
+                [.manifests[] | select(.platform.os == "linux") | .platform.architecture] as $arches
+                | ($arches | index("amd64") != null)
+                  and ($arches | index("arm64") != null)
+              ' <<< "$raw" >/dev/null
+
+              found=1
+              echo "Verified $reference $digest (linux/amd64, linux/arm64)"
+              printf -- '- %s: %s\n' "$reference" "$digest" >> "$GITHUB_STEP_SUMMARY"
+            done
+            if [[ "$found" -ne 1 ]]; then
+              echo "No published v1.0.0 or latest multi-architecture manifest found for $image"
+              return 1
+            fi
+          }
+
+          verify_any_namespace() {
+            local service="$1"
+            shift
+            local image found=0
+            for image in "$@"; do
+              if verify_image "$image"; then
+                found=1
+              fi
+            done
+            if [[ "$found" -ne 1 ]]; then
+              echo "::error::No published multi-architecture manifest found for $service in any configured GHCR namespace"
+              return 1
+            fi
+          }
+
+          read -r -a backend_images <<< "$BACKEND_NAMESPACES"
+          read -r -a frontend_images <<< "$FRONTEND_NAMESPACES"
+          verify_any_namespace backend "${backend_images[@]}"
+          verify_any_namespace frontend "${frontend_images[@]}"
+
+  workflow-validation:
+    name: Validate GitHub Actions workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Install pinned actionlint
+        env:
+          ACTIONLINT_VERSION: "1.7.12"
+          ACTIONLINT_SHA256: "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
+        run: |
+          set -Eeuo pipefail
+          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          workdir="$(mktemp -d)"
+          trap 'rm -rf "$workdir"' EXIT
+          curl --fail --show-error --location --retry 3 --retry-all-errors \
+            --retry-delay 2 --connect-timeout 15 --max-time 120 \
+            --output "$workdir/$archive" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${archive}"
+          echo "${ACTIONLINT_SHA256}  $workdir/$archive" | sha256sum --check -
+          tar -xzf "$workdir/$archive" -C "$workdir" actionlint
+          "$workdir/actionlint" -shellcheck=off .github/workflows/*.yml
+
+  docker-publish-contract:
+
+  workflow-contract:
+    name: Workflow contract tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Install YAML parser
+        run: python -m pip install --disable-pip-version-check --no-input PyYAML==6.0.3
+      - name: Install Cosign used by the image publisher
+        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532
+        with:
+          cosign-release: "v3.1.4"
+      - name: Verify Cosign installation
+        run: cosign version | grep -F "v3.1.4"
+      - name: Validate workflow contracts
+        run: python -m unittest discover -s tests -p "test_*_contracts.py" -v

@@ -1,20 +1,27 @@
-version: "3.8"
 services:
   app:
-    build:
-      context: ..
-      dockerfile: .devcontainer/Dockerfile
+    image: ghcr.io/nyeinpyaesone-ui/erp03-devcontainer:sha-c3cdcca4bcee786ca38f2cbc5ef01dc60de616a8
+    pull_policy: always
     volumes:
       - ..:/workspace:cached
+    working_dir: /workspace
     command: sleep infinity
+    environment:
+      AGENT_ENV: codespace
+      VENV_DIR: /opt/erp03-venv
+      DATABASE_URL: postgresql+asyncpg://erp03:${POSTGRES_PASSWORD:-erp03-local-only}@postgres:5432/erp03
+      REDIS_URL: redis://:${REDIS_PASSWORD:-erp03-local-only}@redis:6379/0
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-erp03-local-only}
     depends_on:
-      - postgres
-      - redis
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
   postgres:
     image: postgres:15-alpine
     environment:
       POSTGRES_USER: erp03
-      POSTGRES_PASSWORD: erp03
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-erp03-local-only}
       POSTGRES_DB: erp03
     ports:
       - "5432:5432"
@@ -25,18 +32,22 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+      start_period: 10s
   redis:
     image: redis:7-alpine
-    command: redis-server --requirepass erp03
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:-erp03-local-only}"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-erp03-local-only}
     ports:
       - "6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "erp03", "ping"]
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-erp03-local-only}", "ping"]
       interval: 5s
       timeout: 3s
       retries: 10
+      start_period: 5s
 volumes:
   pgdata:
   redis_data:
