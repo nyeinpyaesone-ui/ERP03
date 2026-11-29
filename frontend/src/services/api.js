@@ -3,7 +3,7 @@
  * All requests go through /api which Vite proxies to the backend /api/v1.
  */
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
+const API_BASE = import.meta.env?.VITE_API_BASE_URL || '/api';
 
 class ApiError extends Error {
   constructor(message, status, data) {
