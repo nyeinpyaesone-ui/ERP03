@@ -1,7 +1,7 @@
 # ERP03 Zero-Downtime Deployment and Runtime Configuration
 
 **Scope:** existing single-host staging path and Kubernetes production target  
-**Repository baseline:** `main` at `716f305f` (2026-11-12)  
+**Repository baseline:** `main` at `9a2a2340` (2026-11-19)  
 **Status:** deployment configuration is being hardened; production zero downtime is **not yet qualified**.
 
 > Rolling application Deployments prevent avoidable pod-replacement gaps. They cannot make a single-instance PostgreSQL database, a ReadWriteOnce SQLite journal, or a single-host Compose staging service highly available. Do not use this runbook for production cutover until all hard gates pass.
@@ -84,7 +84,7 @@ GitHub image publishing needs `GITHUB_TOKEN`; the manual staging deploy workflow
 3. Capture the exact image digest for each image from its successful workflow summary.
 4. Set each target overlay to the exact digest; do not use `latest` for production.
 5. Confirm the backend/frontend digest contains both `linux/amd64` and `linux/arm64` manifests.
-6. Resolve all infrastructure image digest placeholders before applying the Kubernetes base: PostgreSQL 15, Redis 7.4 and optional Ollama 0.5.4.
+6. Infrastructure image references are now pinned to Docker Hub multi-platform index digests (registry metadata re-verified 2026-11-29): PostgreSQL `15.20-alpine3.24`, Redis `7.4.12-alpine3.22`, and Ollama `0.5.4`. PostgreSQL runs with the image's Alpine UID/GID 70 rather than an unrelated UID. Re-verify upstream digests during planned image updates; never replace them with mutable tags.
 
 Useful inspection commands:
 
@@ -93,7 +93,7 @@ docker buildx imagetools inspect ghcr.io/nyeinpyaesone-ui/erp03-backend:<tag>
 docker buildx imagetools inspect ghcr.io/nyeinpyaesone-ui/erp03-frontend:<tag>
 ```
 
-Never invent or reuse a digest from an earlier build. A digest identifies exact image content, not a release label.
+The Kubernetes YAML pins the multi-platform OCI index digests (not platform-specific child manifests): PostgreSQL `postgres:15.20-alpine3.24@sha256:e18480a22d6e48f4d816a6696769b1ec09ac73a824c5649e49c7d8b684913f3d`, Redis `redis:7.4.12-alpine3.22@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe`, and Ollama `ollama/ollama:0.5.4@sha256:18bfb1d605604fd53dcad20d0556df4c781e560ebebcd923454d627c994a0e37`. Docker Hub reports PostgreSQL `36dd0a523ce9ab5d4be69d79c116bbfe3af83ed1f708233d491d2884ca7d8a02` as a platform manifest (not the index); it reports Ollama `7a8dad8885de03cfcfce8fd15fe7c45128098152b4e811d4f32cee64e6208efa` as a platform manifest (not the index). These platform digests must not replace the index digest in a multi-architecture Deployment. Source records: [PostgreSQL multi-platform index](https://hub.docker.com/layers/library/postgres/15.20-alpine3.24/images/sha256-e18480a22d6e48f4d816a6696769b1ec09ac73a824c5649e49c7d8b684913f3d), [Redis multi-platform index](https://hub.docker.com/layers/library/redis/7.4.12-alpine3.22/images/sha256-7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe), and [Ollama multi-platform index](https://hub.docker.com/layers/ollama/ollama/0.5.4/images/sha256-18bfb1d605604fd53dcad20d0556df4c781e560ebebcd923454d627c994a0e37). Registry metadata was checked on 2026-11-29. Never invent or reuse a digest from an earlier build; re-verify the index and platform manifests on planned image updates.
 
 ## 5. Pre-deployment gates
 
@@ -133,7 +133,7 @@ Backend and frontend Deployment templates now specify:
 
 The production overlay raises each web Deployment to three replicas and patches both PDBs to `minAvailable: 2`. The backend HPA remains configured for three to ten replicas.
 
-These are application-layer safeguards. The backend rolling strategy must not be used as proof of HA while it still depends on a single ReadWriteOnce volume for SQLite journal writes. Resolve that stateful dependency before using the production overlay.
+These are application-layer safeguards. The production transaction-journal endpoint now fails closed while the shared PostgreSQL journal is unimplemented. The backend Deployment no longer mounts the legacy `erp-data-pvc`, avoiding a ReadWriteOnce volume shared by horizontally scaled API pods. The PVC resource remains declared and must be retained for controlled backup/migration; do not delete or recycle it until its contents are backed up and reconciliation is complete.
 
 ## 7. Redis configuration and behavior
 
@@ -145,13 +145,13 @@ Redis backs distributed rate limiting, not the domain transaction ledger. The ba
 
 ### 8.1 SQLite journal is not horizontally safe in the current deployment
 
-`TransactionStore` uses SQLite WAL mode, thread/process-local application locking and a file under `/app/.local`. The backend Deployment mounts `erp-data-pvc` with `ReadWriteOnce`; production runs three replicas and can scale to ten. This topology does not provide a reliable shared write path across nodes.
+`TransactionStore` uses SQLite WAL mode, thread/process-local application locking and a file under `/app/.local`. Before this change, the backend Deployment mounted `erp-data-pvc` with `ReadWriteOnce`; production ran three replicas and could scale to ten. This topology did not provide a reliable shared write path across nodes.
 
 Required remediation:
 1. Implement a PostgreSQL-backed journal table with tenant-scoped unique idempotency keys and database-enforced uniqueness.
 2. Use a compatibility window: create the new schema first, deploy code compatible with old and new journals, backfill and reconcile counts/fingerprints, then switch writes/reads to PostgreSQL.
 3. Keep the legacy journal as a read-only rollback source until verification and the rollback window are complete.
-4. Remove the SQLite PVC mount only in a later release after evidence confirms no active code path depends on it.
+4. The production API now fails closed for the SQLite journal, and the backend pod no longer mounts the legacy PVC. Keep the PVC resource and its contents intact as a read-only recovery source until a verified PostgreSQL journal migration and rollback window are complete.
 5. Load-test duplicate requests, concurrent claims, crash/retry and reconciliation across multiple backend pods.
 
 Do not place SQLite WAL on a network filesystem as a shortcut for multi-replica access.
