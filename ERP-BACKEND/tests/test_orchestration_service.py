@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
+from app.core.config import Settings
 from app.core.errors import ConflictError
 from app.db.session import SessionFactory
 from app.models.operations import Operation, OperationState
@@ -622,3 +623,20 @@ async def test_worker_permanent_handler_error_escalates_without_retry():
     assert operation.state == OperationState.RECONCILIATION_REQUIRED
     assert operation.retry_count == 1
     assert operation.error_code == "DOMAIN_INVARIANT"
+
+
+
+def test_operation_worker_uses_a_bounded_database_pool():
+    settings = Settings(
+        _env_file=None,
+        environment="production",
+        process_role="worker",
+        secret_key="test-secret-key-that-is-long-enough-for-production",
+        cors_origins="https://erp.example.com",
+        database_url="postgresql+asyncpg://erp03:secret@localhost/erp03",
+        db_pool_size=20,
+        db_max_overflow=50,
+    )
+
+    assert settings.db_pool_size == 2
+    assert settings.db_max_overflow == 2
