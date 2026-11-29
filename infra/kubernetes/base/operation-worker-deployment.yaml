@@ -1,0 +1,75 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: erp03-operation-worker
+  namespace: erp03
+  labels:
+    app: erp03-operation-worker
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  progressDeadlineSeconds: 600
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: erp03-operation-worker
+  template:
+    metadata:
+      labels:
+        app: erp03-operation-worker
+    spec:
+      terminationGracePeriodSeconds: 45
+      serviceAccountName: erp03-backend
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: operation-worker
+          image: ghcr.io/nyeinpyaesone-ui/erp03-backend:latest
+          command: ["python", "-m", "app.workers.operations"]
+          envFrom:
+            - configMapRef:
+                name: erp03-runtime
+            - secretRef:
+                name: erp03-secrets
+          env:
+            - name: PROCESS_ROLE
+              value: worker
+            - name: DATABASE_URL
+              value: "postgresql+asyncpg://erp03:$(POSTGRES_PASSWORD)@erp03-postgres:5432/erp03"
+            - name: OPERATION_WORKER_POLL_SECONDS
+              value: "1"
+            - name: OPERATION_WORKER_HEARTBEAT_SECONDS
+              value: "30"
+            - name: OPERATION_WORKER_STALE_SECONDS
+              value: "300"
+          startupProbe:
+            exec:
+              command: ["/bin/sh", "-c", "kill -0 1"]
+            periodSeconds: 5
+            failureThreshold: 12
+          livenessProbe:
+            exec:
+              command: ["/bin/sh", "-c", "kill -0 1"]
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop: ["ALL"]
