@@ -377,6 +377,10 @@ class OperationService:
         operation.state = OperationState.PROCESSING
         operation.claimed_at = now
         operation.claimed_by = self.worker_id
+        operation.error_code = None
+        operation.error_message = None
+        operation.backoff_until = None
+        operation.committed_at = None
         operation.updated_at = now
         self.session.add(
             AuditLog(
