@@ -1,80 +1,53 @@
 # ERP03 Production Readiness Matrix
 
-**Last reviewed:** 2026-11-20  
-**Source-code evidence snapshot:** `fix/myanmar-operations-theme` at `b705086cf17f8c81286e73842a146a3be6fec9d6`  
-**Scope:** repository configuration and connected Vercel project inspection. This is not a live production certification.
+This matrix records repository configuration and the latest observed evidence. A successful CI job is not production approval; live staging, rollback, backup/restore, secrets, TLS, and runtime verification remain separate gates.
 
-> Documentation commits made after the source-code snapshot require their own exact-commit CI re-run. Runtime and infrastructure claims must be refreshed against the environment being released.
-
-## Status definitions
-
-- **Implemented:** source/configuration exists; runtime qualification can still be pending.
-- **Partial:** some parts or environments are verified; acceptance remains incomplete.
-- **Evidence pending:** workflow/runtime evidence has not completed for the exact commit.
-- **Blocked:** a known safety, capacity or external dependency prevents progression.
-- **Unmeasured:** no repeatable performance baseline exists.
-- **Not qualified:** required production acceptance evidence is incomplete.
-
-## Current evidence matrix
-
-| Area | Repository / platform evidence | State |
+| Area | Current evidence (2026-11-15) | State |
 |---|---|---|
-| Architecture | FastAPI + SQLAlchemy async backend and React/Vite frontend are organised as a modular monolith. | Implemented |
-| Frontend route shell | Nested routes, lazy page loading, responsive layout and Myanmar theme changes exist in PR #273. | Implemented; PR review pending |
-| Frontend build | Exact source snapshot `b705086`: Vercel Preview build completed; CI frontend build and proxy syntax check passed. | Partial; browser experience not measured |
-| Vercel API routing | `api/[...path].js` proxies same-origin `/api/*` to FastAPI `/api/v1/*` and requires `ERP03_BACKEND_ORIGIN`. Linked `erp-03` Vercel project returned zero configured environment variables. | Blocked on verified backend origin and smoke test |
-| Backend CI | Exact snapshot `b705086`: backend compile, migration and test steps completed successfully. | Passed for that SHA only |
-| Quality / type / Docker | Exact snapshot `b705086`: Quality, Type Check and Docker workflows completed successfully. | Passed for that SHA only |
-| Agent Parity / Coverage / Container / Devcontainer | At the last inspection of `b705086`, some jobs were still running or had not created jobs. Do not infer completion from queued/in-progress runs. | Evidence pending |
-| Policy Enforcement | Latest run for `b705086` ended `startup_failure` with zero jobs. No policy job executed. | Blocked; not a pass |
-| JWT rate-limit identity | Current branch middleware decodes JWT claims with signature verification disabled before using `business_id`. PR #274 proposes verification but remains open in the inspected GitHub state. | Blocked; security fix and review required |
-| PostgreSQL pool sizing | Current production settings enforce at least 20 + 50 connections per process. At HPA maximum 10 pods and one worker per pod, theoretical application ceiling is 700 connections. PR #275 proposes 4 + 2 and remains open in the inspected GitHub state. | Blocked; budget and fix required |
-| Redis pool sizing | Redis client allows up to 50 connections per process; 10 one-worker pods could expose a 500-connection theoretical ceiling. | Partial; capacity budget/monitoring required |
-| Transaction journal | SQLite WAL with process-local locking is mounted via a ReadWriteOnce volume in the backend deployment. This is not safe evidence for cross-node multi-replica writes. | Blocked before horizontal write scaling |
-| PostgreSQL / Redis availability | Checked-in Kubernetes resources use single PostgreSQL and Redis instances; no failover drill evidence was supplied by the inspected repo state. | Not qualified for HA |
-| POS correctness | Sale service uses a single DB transaction, idempotency fingerprint, row locks, stock adjustments and payment inserts. Concurrent PostgreSQL stress and failure-injection results are not established by source inspection alone. | Partial |
-| Query performance | Catalog paths use count + offset page queries and contains-style `ILIKE`; POS uses branch-level locking and per-line stock adjustment. No repeatable query/load report exists. | Unmeasured |
-| Observability | Request counters/histograms and DB pool gauges exist. Query timing, checkout wait, lock waits and Redis fail-open metrics are not established. Two Prometheus rule files use differing metric names; active rule loading needs reconciliation. | Partial |
-| Frontend performance | Vite output at `b705086`: vendor 290.72 kB / 92.20 kB gzip; CSS 16.27 kB / 4.07 kB gzip; page chunks are split. No browser LCP/INP/CLS results exist. | Partial; field performance unmeasured |
-| Backups / restore | Backup, verification and restore scripts/runbooks exist. A current environment restore drill with measured RPO/RTO is not evidenced here. | Partial |
-| Production deployment | Production script/manifests still have documented digest/endpoint placeholders; stateful journal and single-instance DB/cache blockers remain. | Not qualified |
+| Repository baseline | Main head: 716f305f27739c6f53dceac77126734795f2efa7 | OBSERVED |
+| Code quality | Quality workflow run #401 on PR #271 head 1de6b8c: lint and format checks passed | PASS (PR head only) |
+| CI | Run #745 on PR #271 head: backend compile, PostgreSQL migrations, pytest, frontend build and Docker publish contract tests passed | PASS (PR head only) |
+| Security | Security workflow run #565 on PR #271 head: dependency audit and CodeQL jobs passed | PASS (PR head only) |
+| Container | Frontend container workflow run #283 completed; PR event skipped registry login, publish and manifest verification | VALIDATION ONLY |
+| Policy enforcement | Runs #43718798829 (#274), #43718901834 (#275), #43716474195 (#272), #43718634191 (#273), and #43711026050 (#271) ended startup_failure; zero jobs and no job logs | BLOCKED / UNRESOLVED |
+| Infrastructure validation | Issue #268 records main run #43303393662 / check suite #117266055628 failing before job creation | BLOCKED / UNRESOLVED |
+| Main branch ruleset | Active ruleset #26804940 requires one independent approval, latest-push approval, resolved threads, linear history and deployments to copilot + Docker01; required status-check list is empty; administrator role has always-bypass | CONFIGURED WITH GAPS |
+| Staging deployment | .github/workflows/deploy-staging.yml deploys immutable GHCR digests over SSH + Docker Compose using environment staging; required-deployment names in main ruleset differ | NOT QUALIFIED |
+| Backend publishing | .github/workflows/docker-publish.yml: GHCR, AMD64 + ARM64, SBOM, provenance, Cosign sign/verify configured | CONFIGURED; live publish evidence required |
+| Frontend publishing | .github/workflows/container.yml: GHCR, AMD64 + ARM64, SBOM and provenance configured; no Cosign step observed | CONFIGURED; signing gap |
+| Kubernetes image sources | Production and staging overlays still reference Docker Hub; production digest values remain placeholders | BLOCKED |
+| Database protection | ERP03 Alembic migration chain exists in repository; connected Supabase erp03 project has no application tables or migration records | NOT CONNECTED / NOT QUALIFIED |
+| Supabase security | rls_auto_enable() execution revoked from anon/authenticated/PUBLIC; ensure_rls event trigger preserved; security advisor returned no lints | VERIFIED for observed finding |
+| Transaction integrity | Issue #222 remains open; journal acceptance is not proof of domain commit; domain-level idempotency/reconciliation acceptance criteria remain | BLOCKED |
+| Performance qualification | No verified staging target or dedicated load-test suite was established; no staging benchmark was run | NOT RUN |
+| Production readiness | No live staging, rollback, restore, end-to-end business-flow or production runtime evidence established in this inspection | NOT QUALIFIED |
 
-## Exact-commit workflow snapshot
+## Immediate remediation priorities
 
-The workflow results below refer only to the source commit `b705086cf17f8c81286e73842a146a3be6fec9d6`, not to later documentation commits:
+1. Resolve the no-job Policy Enforcement and Infrastructure Validation startup failures through run/check-suite diagnostics. Do not convert them to success or weaken policy.
+2. Correct the active main ruleset: explicitly require the intended stable CI/security/policy checks; align deployment environment names with the actual deployment workflow; review/remove the always-on administrator bypass unless a narrowly controlled emergency bypass is required.
+3. Align Kubernetes image sources with the actual GHCR publishing workflows. Only populate deployment digests from successful trusted publication runs and verify both architectures.
+4. Complete issue #222: domain-level idempotency in the same PostgreSQL transaction as business writes; bounded reconciliation with leases/claims; crash-window, duplicate-delivery and concurrent-worker tests.
+5. Correct dependency/documentation drift. The checked-in frontend package manifest currently declares Vite 8.3.6 and plugin-react 6.2.1; older documentation and tracker entries mention incompatible older versions. Reconcile with the lockfile and successful builds before changing pins.
+6. Qualify staging before load testing: verify the actual target, deployment path, credentials, immutable image digests, rollback baseline and a dedicated benchmark harness. Measure API latency/throughput/errors, DB pool/query behavior, Redis and frontend performance. Never load-test production or an unverified endpoint.
 
-| Workflow | Last observed conclusion |
-|---|---|
-| CI (backend + frontend) | `success` |
-| Quality | `success` |
-| Type Check | `success` |
-| Docker | `success` |
-| Policy Enforcement | `startup_failure`, zero jobs |
-| Agent Parity | `in_progress` |
-| Container | `in_progress` |
-| Devcontainer Build & Push | `in_progress` |
-| Coverage | `pending` / no job created at inspection |
+## Pull-request disposition
 
-The Vercel Preview for that exact commit was `READY` at [erp-03 Preview](https://erp-03-92r3sxbgz-anynoob.vercel.app). A READY static deployment does not prove API connectivity: the linked Vercel project's environment-variable listing was empty, and the API origin had not been configured or smoke-tested.
+- PR #271: 2 changed files, 150 additions; head 1de6b8c90354e9f9f6a0c35fb35181733613341b. CI, Quality, Security and Container jobs passed, including the Docker publishing contract tests. Policy Enforcement still fails before creating jobs. No review approvals or review threads were recorded. Do not merge until the independent approval and configured deployment/status gates are satisfied.
+- PR #272: documentation-only readiness refresh; normal CI, Quality, Security, Container, Type Check, Coverage, Docker and Agent Parity runs passed on its head. Policy Enforcement remains a zero-job startup failure. Independent review is outstanding.
+- PR #273: Myanmar-aware operations theme is implemented in frontend source (Layout.jsx, styles.css, tailwind.config.js); normal CI, Quality, Security, Container, Type Check, Coverage, Docker, Agent Parity and Devcontainer checks passed. Browser/accessibility verification remains outstanding; this is not a complete translation or accessibility certification.
+- PR #274: JWT signature/expiry verification now guards tenant rate-limit bucket selection; regression tests cover valid, forged and expired tokens. CI, Quality, Type Check, Coverage, Container, Docker, Security, Agent Parity and Devcontainer checks passed. CodeQL is neutral because two prior configurations were not found; Supabase Preview was skipped. PR is ready for review, but independent approval and policy/deployment gates are outstanding.
+- PR #275: per-process DB pool cap is 4 pooled + 2 overflow; checked-in production HPA max is 10 replicas and backend Dockerfile starts one Uvicorn process, yielding an API-side upper bound of 60 connections. Regression tests cover production, staging and development. The same normal CI suites passed; CodeQL is neutral and Supabase Preview skipped. PR is ready for review, but independent approval and policy/deployment gates are outstanding.
+- PR #270: 51,884 changed files, 5,204,634 additions and 660 deletions; currently non-mergeable. Do not merge; reconstruct only intended changes from current main in a bounded PR.
 
-## Required release gates
+## Supabase project boundary
 
-1. Re-run every required workflow for the exact proposed merge SHA. Policy Enforcement must create a real job and complete successfully; `startup_failure` with zero jobs is never a pass.
-2. Resolve and review the JWT claim-verification issue (PR #274) before relying on tenant-derived rate-limit buckets.
-3. Resolve and review the DB pool cap (PR #275) against actual PostgreSQL connection capacity, worker count, HPA and reserved operations connections.
-4. Migrate or redesign the SQLite transaction journal so multi-replica writes use shared transactional coordination; prove idempotency/replay under concurrent PostgreSQL clients.
-5. Set `ERP03_BACKEND_ORIGIN` in the intended Vercel environments to the verified FastAPI HTTPS origin; run health, login, token-persistence and authenticated API smoke tests.
-6. Validate GHCR login/push and AMD64/ARM64 manifest verification on a push/release workflow. PR-event build steps with login/push/manifest verification skipped do not prove publication.
-7. Run representative load, lock-contention, failure-injection, backup/restore and rollback drills in staging.
-8. Obtain independent PR approval and verify branch protection/required checks. Do not bypass failed, skipped or missing gates.
+The connected Supabase project ref gtnhalgelambuzajwuqi is healthy but has zero public application tables and no migration history. It is not demonstrated to be the ERP03 runtime database. Keep the backend's configured PostgreSQL/Alembic data path authoritative unless a documented integration decision changes that architecture. Do not create parallel ERP schema here.
 
-## Current priority links
+## Evidence rules
 
-- [Engineering Roadmap](ROADMAP.md)
-- [Performance Optimisation Checklist](PERFORMANCE_OPTIMIZATION_CHECKLIST.md)
-- [Documentation Guidelines](DOCUMENTATION_GUIDELINES.md)
-- [Architecture Blueprint](ARCHITECTURE_BLUEPRINT_2026-11.md)
-- [Zero-Downtime Deployment](ZERO_DOWNTIME_DEPLOYMENT_2026-11.md)
-- [Deployment Runbook](DEPLOY_RUNBOOK.md)
-
-**Overall status: NOT QUALIFIED for production cutover or a zero-downtime claim.**
+- Distinguish repository configuration from executed runtime evidence.
+- A skipped publish step on a pull-request event is not a successful registry publication.
+- A migration file existing in Git is not proof it was applied to production.
+- A journal row or accepted operation is not proof that invoice, payment or stock mutation committed.
+- Never use placeholder digests in a production deployment.
