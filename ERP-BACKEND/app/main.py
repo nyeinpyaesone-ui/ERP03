@@ -132,12 +132,10 @@ class RedisRateLimitMiddleware:
         if auth_header.startswith("Bearer "):
             token = auth_header.split(" ", 1)[1]
             try:
-                payload = pyjwt.decode(
-                    token,
-                    self._secret_key,
-                    algorithms=["HS256"],
-                    options={"verify_exp": False, "verify_signature": False},
-                )
+                # Only a cryptographically verified, unexpired token may
+                # influence tenant rate-limit partitioning. Untrusted claims
+                # fall back to the client-IP bucket.
+                payload = pyjwt.decode(token, self._secret_key, algorithms=["HS256"])
                 business_id = payload.get("business_id")
             except Exception:
                 pass
