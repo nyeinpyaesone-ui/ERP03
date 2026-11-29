@@ -7,7 +7,7 @@ from alembic import op
 import sqlalchemy as sa
 
 
-revision: str = "0010_transactions_manage_permission"
+revision: str = "0010_txn_manage_perm"
 down_revision: str | Sequence[str] | None = "0009_invoice_numbering_index"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
