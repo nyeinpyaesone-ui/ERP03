@@ -3,8 +3,7 @@ import threading
 from uuid import uuid4
 
 import pytest
-from app.api.transactions import get_store, reset_store
-from app.core.security import current_claims
+from app.api.transactions import get_store, reset_store, transaction_access
 from app.core.transaction_store import TransactionStore
 from app.main import app
 from fastapi.testclient import TestClient
@@ -20,12 +19,12 @@ def authenticated_transaction_requests(tmp_path):
     # Remove any stale file from a previous run in the same tmp dir.
     db_path.unlink(missing_ok=True)
     reset_store(str(db_path))
-    app.dependency_overrides[current_claims] = lambda: {
+    app.dependency_overrides[transaction_access] = lambda: {
         "sub": "test-user",
         "business_id": "test-business",
     }
     yield
-    app.dependency_overrides.pop(current_claims, None)
+    app.dependency_overrides.pop(transaction_access, None)
 
 
 def test_transaction_requires_idempotency_key():
@@ -104,10 +103,10 @@ def test_concurrent_same_key_records_once():
 
 
 def test_transaction_lookup_is_authenticated_and_tenant_scoped():
-    original_override = app.dependency_overrides[current_claims]
+    original_override = app.dependency_overrides[transaction_access]
     try:
         # Authentication is enforced by the route when no test identity is present.
-        app.dependency_overrides.pop(current_claims, None)
+        app.dependency_overrides.pop(transaction_access, None)
         with TestClient(app) as client:
             unauthenticated_create = client.post(
                 "/api/v1/transactions",
@@ -118,7 +117,7 @@ def test_transaction_lookup_is_authenticated_and_tenant_scoped():
         assert unauthenticated_create.status_code == 401
         assert unauthenticated_lookup.status_code == 401
 
-        app.dependency_overrides[current_claims] = lambda: {
+        app.dependency_overrides[transaction_access] = lambda: {
             "sub": "tenant-a-user",
             "business_id": "tenant-a",
         }
@@ -132,7 +131,7 @@ def test_transaction_lookup_is_authenticated_and_tenant_scoped():
             assert created.status_code == 201, created.text
             transaction_id = created.json()["transaction_id"]
 
-            app.dependency_overrides[current_claims] = lambda: {
+            app.dependency_overrides[transaction_access] = lambda: {
                 "sub": "tenant-b-user",
                 "business_id": "tenant-b",
             }
@@ -147,7 +146,7 @@ def test_transaction_lookup_is_authenticated_and_tenant_scoped():
         assert same_raw_key_other_tenant.status_code == 201
         assert same_raw_key_other_tenant.json()["transaction_id"] != transaction_id
     finally:
-        app.dependency_overrides[current_claims] = original_override
+        app.dependency_overrides[transaction_access] = original_override
 
 
 def test_amount_that_rounds_to_zero_is_rejected():
