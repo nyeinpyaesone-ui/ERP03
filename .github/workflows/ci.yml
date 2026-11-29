@@ -225,7 +225,5 @@ jobs:
             "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${archive}"
           echo "${ACTIONLINT_SHA256}  $workdir/$archive" | sha256sum --check -
           tar -xzf "$workdir/$archive" -C "$workdir" actionlint
-          workflow_files=(.github/workflows/*.yml .github/workflows/*.yaml)
-          printf "Validating %s workflow files with actionlint\n" "${#workflow_files[@]}"
-          "$workdir/actionlint" -shellcheck=off "${workflow_files[@]}"
+          "$workdir/actionlint" -shellcheck=off .github/workflows/*.yml
 
