@@ -4,9 +4,9 @@ from decimal import Decimal
 from uuid import UUID
 
 import pytest
-from pydantic import ValidationError
 
 from app.schemas.sales import SaleLineRequest, SalePaymentRequest
+from pydantic import ValidationError
 
 
 PRODUCT_ID = UUID("11111111-1111-1111-1111-111111111111")
