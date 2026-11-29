@@ -3,7 +3,6 @@ import threading
 from uuid import uuid4
 
 import pytest
-
 from app.api.transactions import get_store, reset_store
 from app.core.config import settings
 from app.core.security import current_claims
