@@ -11,6 +11,11 @@ from app.db.session import SessionFactory
 from app.models.operations import Operation, OperationState
 from app.services.bootstrap import bootstrap_business
 from app.services.orchestration import OperationService
+from app.workers.operations import (
+    OperationHandlerRegistry,
+    PermanentOperationError,
+    process_next_operation,
+)
 from sqlalchemy import delete, select
 
 
@@ -496,3 +501,124 @@ async def test_operation_id_cannot_replay_across_businesses():
                 payload={"product": "widget", "qty": 1},
             )
         await session.rollback()
+
+
+
+@pytest.mark.asyncio
+async def test_worker_commits_registered_operation_once():
+    business, branch, _warehouse, _user = await _bootstrap("WORKEROK")
+    async with SessionFactory() as session, session.begin():
+        await OperationService(session).create_operation(
+            operation_id="worker-ok-001",
+            operation_type="test.echo",
+            business_id=business.id,
+            branch_id=branch.id,
+            payload={"answer": 42},
+        )
+
+    registry = OperationHandlerRegistry()
+
+    async def echo_handler(session, operation):
+        return {"answer": operation.payload_json["answer"]}
+
+    registry.register("test.echo", echo_handler)
+    assert await process_next_operation(registry=registry, worker_id="worker-test")
+
+    async with SessionFactory() as session:
+        operation = await session.scalar(
+            select(Operation).where(Operation.operation_id == "worker-ok-001")
+        )
+    assert operation is not None
+    assert operation.state == OperationState.COMMITTED
+    assert operation.result_json == {"answer": 42}
+    assert not await process_next_operation(registry=registry, worker_id="worker-test")
+
+
+@pytest.mark.asyncio
+async def test_worker_unknown_operation_requires_manual_reconciliation():
+    business, branch, _warehouse, _user = await _bootstrap("WORKERUNKNOWN")
+    async with SessionFactory() as session, session.begin():
+        await OperationService(session).create_operation(
+            operation_id="worker-unknown-001",
+            operation_type="unregistered.operation",
+            business_id=business.id,
+            branch_id=branch.id,
+            payload={"opaque": True},
+        )
+
+    assert await process_next_operation(
+        registry=OperationHandlerRegistry(), worker_id="worker-test"
+    )
+
+    async with SessionFactory() as session:
+        operation = await session.scalar(
+            select(Operation).where(Operation.operation_id == "worker-unknown-001")
+        )
+    assert operation is not None
+    assert operation.state == OperationState.RECONCILIATION_REQUIRED
+    assert operation.error_code == "UNHANDLED_OPERATION_TYPE"
+    assert operation.claimed_by is None
+
+
+@pytest.mark.asyncio
+async def test_worker_rolls_back_handler_changes_before_scheduling_retry():
+    business, branch, _warehouse, _user = await _bootstrap("WORKERFAIL")
+    async with SessionFactory() as session, session.begin():
+        await OperationService(session).create_operation(
+            operation_id="worker-fail-001",
+            operation_type="test.fail",
+            business_id=business.id,
+            branch_id=branch.id,
+            payload={"work": "must rollback"},
+            max_retries=2,
+        )
+
+    registry = OperationHandlerRegistry()
+
+    async def failing_handler(session, operation):
+        operation.result_json = {"must_not_commit": True}
+        raise RuntimeError("injected handler failure")
+
+    registry.register("test.fail", failing_handler)
+    assert await process_next_operation(registry=registry, worker_id="worker-test")
+
+    async with SessionFactory() as session:
+        operation = await session.scalar(
+            select(Operation).where(Operation.operation_id == "worker-fail-001")
+        )
+    assert operation is not None
+    assert operation.state == OperationState.FAILED
+    assert operation.retry_count == 1
+    assert operation.result_json is None
+    assert operation.error_code == "OPERATION_HANDLER_FAILED"
+
+
+@pytest.mark.asyncio
+async def test_worker_permanent_handler_error_escalates_without_retry():
+    business, branch, _warehouse, _user = await _bootstrap("WORKERPERM")
+    async with SessionFactory() as session, session.begin():
+        await OperationService(session).create_operation(
+            operation_id="worker-permanent-001",
+            operation_type="test.permanent",
+            business_id=business.id,
+            branch_id=branch.id,
+            payload={},
+            max_retries=5,
+        )
+
+    registry = OperationHandlerRegistry()
+
+    async def permanent_handler(session, operation):
+        raise PermanentOperationError("DOMAIN_INVARIANT", "manual review required")
+
+    registry.register("test.permanent", permanent_handler)
+    assert await process_next_operation(registry=registry, worker_id="worker-test")
+
+    async with SessionFactory() as session:
+        operation = await session.scalar(
+            select(Operation).where(Operation.operation_id == "worker-permanent-001")
+        )
+    assert operation is not None
+    assert operation.state == OperationState.RECONCILIATION_REQUIRED
+    assert operation.retry_count == 1
+    assert operation.error_code == "DOMAIN_INVARIANT"
