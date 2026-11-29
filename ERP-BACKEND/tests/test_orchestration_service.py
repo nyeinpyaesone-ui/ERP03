@@ -6,7 +6,6 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
-from pydantic import ValidationError
 from app.core.config import Settings
 from app.core.errors import ConflictError
 from app.db.session import SessionFactory
@@ -18,6 +17,7 @@ from app.workers.operations import (
     PermanentOperationError,
     process_next_operation,
 )
+from pydantic import ValidationError
 from sqlalchemy import delete, select
 
 @pytest.fixture(autouse=True)
