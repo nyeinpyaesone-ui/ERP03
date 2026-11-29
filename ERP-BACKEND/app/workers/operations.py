@@ -65,9 +65,7 @@ class OperationHandlerRegistry:
         return self._handlers.get(operation_type)
 
 
-async def reconcile_pos_sale(
-    session: AsyncSession, operation: Operation
-) -> dict[str, Any]:
+async def reconcile_pos_sale(session: AsyncSession, operation: Operation) -> dict[str, Any]:
     """Verify an already-committed POS sale without replaying financial side effects.
 
     POS invoice, payment, stock and operation rows are created in one PostgreSQL
@@ -84,11 +82,13 @@ async def reconcile_pos_sale(
         ) from None
 
     invoice = await session.scalar(
-        select(Invoice).where(
+        select(Invoice)
+        .where(
             Invoice.id == invoice_id,
             Invoice.business_id == operation.business_id,
             Invoice.branch_id == operation.branch_id,
-        ).with_for_update()
+        )
+        .with_for_update()
     )
     if invoice is None:
         raise PermanentOperationError(
@@ -108,11 +108,13 @@ async def reconcile_pos_sale(
     ).all()
     movements = (
         await session.scalars(
-            select(StockMovement).where(
+            select(StockMovement)
+            .where(
                 StockMovement.reference_type == "invoice",
                 StockMovement.reference_id == invoice.id,
                 StockMovement.movement_type == "sale",
-            ).with_for_update()
+            )
+            .with_for_update()
         )
     ).all()
 
@@ -170,8 +172,7 @@ async def reconcile_pos_sale(
                 "A sale stock movement must decrement stock",
             )
         actual_quantity[movement.product_id] = (
-            actual_quantity.get(movement.product_id, Decimal("0.000"))
-            - movement.quantity_delta
+            actual_quantity.get(movement.product_id, Decimal("0.000")) - movement.quantity_delta
         )
     if len(movements) != len(items) or actual_quantity != expected_quantity:
         raise PermanentOperationError(
@@ -336,9 +337,7 @@ async def process_next_operation(
     operation_type: str | None = None
     async with SessionFactory() as session, session.begin():
         service = OperationService(session, worker_id=worker_id)
-        await service.reconcile_stale(
-            stale_after_seconds=settings.operation_worker_stale_seconds
-        )
+        await service.reconcile_stale(stale_after_seconds=settings.operation_worker_stale_seconds)
         operation = await service.claim_next()
         if operation is not None:
             operation_id = operation.operation_id
