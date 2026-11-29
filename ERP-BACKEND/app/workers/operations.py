@@ -330,18 +330,22 @@ async def process_next_operation(
     worker_id: str,
 ) -> bool:
     """Claim and process one operation; return False when the queue is empty."""
+    operation_id: str | None = None
+    operation_type: str | None = None
     async with SessionFactory() as session, session.begin():
         service = OperationService(session, worker_id=worker_id)
         await service.reconcile_stale(
             stale_after_seconds=settings.operation_worker_stale_seconds
         )
         operation = await service.claim_next()
-        operation_id = operation.operation_id if operation is not None else None
+        if operation is not None:
+            operation_id = operation.operation_id
+            operation_type = operation.operation_type
 
-    if operation_id is None:
+    if operation_id is None or operation_type is None:
         return False
 
-    handler = registry.get(operation.operation_type)
+    handler = registry.get(operation_type)
     if handler is None:
         await _record_failure(
             operation_id,
