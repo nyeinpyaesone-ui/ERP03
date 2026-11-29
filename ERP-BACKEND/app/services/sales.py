@@ -347,6 +347,7 @@ async def create_pos_sale(
             business_id=business_id,
             branch_id=branch_id,
             payload={
+                "invoice_id": str(invoice.id),
                 "request_fingerprint": fingerprint,
                 **({"request_id": request_id} if request_id else {}),
             },
