@@ -43,6 +43,7 @@ async def _bootstrap(prefix: str):
             owner_name="Owner",
         )
 
+
 @pytest.mark.asyncio
 async def test_create_operation_is_idempotent_by_operation_id():
     """Same operation_id returns the existing operation (no duplicate)."""
@@ -73,6 +74,7 @@ async def test_create_operation_is_idempotent_by_operation_id():
     assert second.id == first.id
     assert second.state == OperationState.PENDING
 
+
 @pytest.mark.asyncio
 async def test_request_id_does_not_change_operation_command_identity():
     """A retry may carry a new request ID without changing the idempotent command."""
@@ -98,6 +100,7 @@ async def test_request_id_does_not_change_operation_command_identity():
     assert replay.id == first.id
     assert replay.payload_json["request_id"] == "request-a"
 
+
 @pytest.mark.asyncio
 async def test_claim_next_marks_pending_operation_processing():
     """Claiming transitions PENDING -> PROCESSING and stamps the worker."""
@@ -121,6 +124,7 @@ async def test_claim_next_marks_pending_operation_processing():
     assert claimed.claimed_by == "worker-a"
     assert claimed.claimed_at is not None
 
+
 @pytest.mark.asyncio
 async def test_claim_next_returns_none_when_no_claimable_operations():
     """An empty queue returns None instead of raising."""
@@ -130,6 +134,7 @@ async def test_claim_next_returns_none_when_no_claimable_operations():
         claimed = await service.claim_next()
         await session.commit()
     assert claimed is None
+
 
 @pytest.mark.skipif(
     os.environ.get("DATABASE_URL", "").startswith("sqlite"),
@@ -172,6 +177,7 @@ async def test_concurrent_workers_claim_different_operations():
     assert claimed_a[0] != claimed_b[0]
     assert {claimed_a[1], claimed_b[1]} == {"worker-a", "worker-b"}
 
+
 @pytest.mark.asyncio
 async def test_commit_operation_transitions_to_committed():
     """A claimed operation can be committed with a stored result."""
@@ -202,6 +208,7 @@ async def test_commit_operation_transitions_to_committed():
     assert op.committed_at is not None
     assert op.claimed_at is None
     assert op.claimed_by is None
+
 
 @pytest.mark.asyncio
 async def test_fail_operation_retries_with_backoff():
@@ -239,6 +246,7 @@ async def test_fail_operation_retries_with_backoff():
         backoff = backoff.replace(tzinfo=UTC)
     assert backoff > datetime.now(UTC)
 
+
 @pytest.mark.asyncio
 async def test_fail_beyond_max_retries_escalates_to_reconciliation():
     """Exceeding max_retries moves the operation to reconciliation_required."""
@@ -266,6 +274,7 @@ async def test_fail_beyond_max_retries_escalates_to_reconciliation():
         op = result.scalar_one()
     assert op.state == OperationState.RECONCILIATION_REQUIRED
     assert op.retry_count == 1
+
 
 @pytest.mark.asyncio
 async def test_reconcile_stale_recovers_processing_operations_with_bounded_backoff():
@@ -348,6 +357,7 @@ async def test_reconcile_stale_escalates_when_crash_retry_limit_is_reached():
     assert recovered[0].error_code == "WORKER_LEASE_EXPIRED"
     assert recovered[0].backoff_until is None
 
+
 @pytest.mark.asyncio
 async def test_heartbeat_renews_lease_and_prevents_stale_reconciliation():
     """A live owner can renew its lease so another worker does not reclaim it."""
@@ -374,6 +384,7 @@ async def test_heartbeat_renews_lease_and_prevents_stale_reconciliation():
         service = OperationService(session, worker_id="worker-b")
         recovered = await service.reconcile_stale(stale_after_seconds=300)
     assert recovered == []
+
 
 @pytest.mark.asyncio
 async def test_stale_worker_cannot_commit_after_operation_is_reclaimed():
@@ -418,6 +429,7 @@ async def test_stale_worker_cannot_commit_after_operation_is_reclaimed():
                     result={"invoice_id": "must-not-commit"},
                 )
 
+
 @pytest.mark.asyncio
 async def test_sqlite_claim_never_double_claims_same_operation():
     """On SQLite (no SKIP LOCKED), sequential claims never return the same operation."""
@@ -445,6 +457,7 @@ async def test_sqlite_claim_never_double_claims_same_operation():
         await session.commit()
     # Only one operation exists; only one claim should succeed.
     assert len(claimed_ids) == 1
+
 
 @pytest.mark.asyncio
 async def test_cannot_transition_from_terminal_state():
@@ -474,6 +487,7 @@ async def test_cannot_transition_from_terminal_state():
             await service.cancel_operation(op)
         await session.rollback()
 
+
 @pytest.mark.asyncio
 async def test_get_operation_returns_none_for_unknown_id():
     """Looking up a missing operation_id returns None."""
@@ -481,6 +495,7 @@ async def test_get_operation_returns_none_for_unknown_id():
         service = OperationService(session)
         result = await service.get_operation("does-not-exist")
     assert result is None
+
 
 @pytest.mark.asyncio
 async def test_reusing_operation_id_with_different_payload_conflicts():
@@ -508,6 +523,7 @@ async def test_reusing_operation_id_with_different_payload_conflicts():
                 payload={"product": "widget", "qty": 2},
             )
         await session.rollback()
+
 
 @pytest.mark.asyncio
 async def test_operation_id_cannot_replay_across_businesses():
@@ -567,6 +583,7 @@ async def test_worker_commits_registered_operation_once():
     assert operation.result_json == {"answer": 42}
     assert not await process_next_operation(registry=registry, worker_id="worker-test")
 
+
 @pytest.mark.asyncio
 async def test_worker_unknown_operation_requires_manual_reconciliation():
     business, branch, _warehouse, _user = await _bootstrap("WORKERUNKNOWN")
@@ -591,6 +608,7 @@ async def test_worker_unknown_operation_requires_manual_reconciliation():
     assert operation.state == OperationState.RECONCILIATION_REQUIRED
     assert operation.error_code == "UNHANDLED_OPERATION_TYPE"
     assert operation.claimed_by is None
+
 
 @pytest.mark.asyncio
 async def test_worker_rolls_back_handler_changes_before_scheduling_retry():
@@ -623,6 +641,7 @@ async def test_worker_rolls_back_handler_changes_before_scheduling_retry():
     assert operation.retry_count == 1
     assert operation.result_json is None
     assert operation.error_code == "OPERATION_HANDLER_FAILED"
+
 
 @pytest.mark.asyncio
 async def test_worker_permanent_handler_error_escalates_without_retry():
