@@ -169,4 +169,4 @@ async def test_unverified_jwt_cannot_select_another_tenants_rate_limit_bucket():
 
         bucket = pipeline.zadd.call_args.args[0]
         assert bucket == "ratelimit:192.0.2.10"
-\n
+
