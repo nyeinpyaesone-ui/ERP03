@@ -12,6 +12,8 @@ export default [
       },
       globals: {
         Blob: "readonly",
+        Response: "readonly",
+        alert: "readonly",
         FormData: "readonly",
         URL: "readonly",
         URLSearchParams: "readonly",
