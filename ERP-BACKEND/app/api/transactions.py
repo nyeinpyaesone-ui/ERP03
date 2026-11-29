@@ -14,6 +14,7 @@ from app.core.authorization import permission_dependency
 from app.core.transaction_store import IdempotencyConflict, TransactionResult, TransactionStore
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
+transaction_access = permission_dependency("transactions.manage")
 
 _store: TransactionStore | None = None
 _store_lock = threading.Lock()
@@ -98,7 +99,7 @@ def _business_id(claims: dict[str, Any]) -> str:
 @router.post("", response_model=TransactionResponse, status_code=status.HTTP_201_CREATED)
 def create_transaction(
     payload: TransactionRequest,
-    claims: dict[str, Any] = Depends(permission_dependency("transactions.manage")),
+    claims: dict[str, Any] = Depends(transaction_access),
     x_idempotency_key: str | None = Header(default=None),
 ) -> TransactionResponse:
     """Accept a journal entry or replay it; this endpoint does not run the domain operation."""
