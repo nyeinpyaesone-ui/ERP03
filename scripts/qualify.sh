@@ -91,17 +91,34 @@ SQLITE_URL="sqlite+aiosqlite:////tmp/erp03-qualify.sqlite3"
 
 probe_postgres() {
   local url="$1"
+  local attempts="${QUALIFY_POSTGRES_ATTEMPTS:-15}"
+  local delay="${QUALIFY_POSTGRES_RETRY_SECONDS:-2}"
+  local attempt
   [[ "$url" == postgresql+asyncpg://* ]] || return 1
-  python3 - <<EOF >/dev/null 2>&1
-import asyncio, asyncpg, sys
+
+  for ((attempt = 1; attempt <= attempts; attempt++)); do
+    if python3 - <<EOF >/dev/null 2>&1
+import asyncio, asyncpg
+from sqlalchemy.engine import make_url
 async def main():
+    driver_url = make_url("${url}").set(drivername="postgresql").render_as_string(hide_password=False)
+    conn = await asyncpg.connect(driver_url, timeout=3)
     try:
-        conn = await asyncpg.connect("${url}", timeout=2)
+        await conn.execute("SELECT 1")
+    finally:
         await conn.close()
-    except Exception:
-        raise SystemExit(1)
 asyncio.run(main())
 EOF
+    then
+      return 0
+    fi
+
+    if (( attempt < attempts )); then
+      sleep "$delay"
+    fi
+  done
+
+  return 1
 }
 
 USE_PG=false
@@ -111,6 +128,9 @@ if probe_postgres "$DATABASE_URL"; then
   QUALIFY_USED_PG="true"
   log "PostgreSQL reachable at $DATABASE_URL — qualification will run against it"
 else
+  if [[ "${QUALIFY_REQUIRE_POSTGRES:-0}" == "1" ]]; then
+    die "PostgreSQL is required for this qualification run but was not reachable after ${QUALIFY_POSTGRES_ATTEMPTS:-15} attempts; refusing SQLite fallback."
+  fi
   warn "PostgreSQL not reachable at $DATABASE_URL"
   warn "Falling back to hermetic SQLite: $SQLITE_URL"
   warn "To run against PostgreSQL, set DATABASE_URL to a reachable instance."

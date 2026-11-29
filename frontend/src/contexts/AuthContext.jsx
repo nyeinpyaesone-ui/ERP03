@@ -5,6 +5,7 @@
 
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { api } from '../services/api';
+import { clearAuthToken, writeAuthToken } from '../services/token-storage.js';
 
 const AuthContext = createContext(null);
 
@@ -29,13 +30,13 @@ export function AuthProvider({ children }) {
 
   const login = async (credentials) => {
     const data = await api.login(credentials);
-    localStorage.setItem('erp03_token', data.access_token);
+    writeAuthToken(data.access_token);
     setUser(data.user);
     return data;
   };
 
   const logout = useCallback(() => {
-    localStorage.removeItem('erp03_token');
+    clearAuthToken();
     setUser(null);
     window.location.href = '/login';
   }, []);
