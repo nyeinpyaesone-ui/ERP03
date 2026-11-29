@@ -27,5 +27,6 @@ async def receive_purchase(
         branch_id=payload.branch_id,
         warehouse_id=payload.warehouse_id,
         lines=[(line.product_id, line.quantity, line.unit_cost) for line in payload.lines],
+        claims=claims,
     )
     return ReceivePurchaseResponse(total_value=str(total_value), lines_received=len(payload.lines))
