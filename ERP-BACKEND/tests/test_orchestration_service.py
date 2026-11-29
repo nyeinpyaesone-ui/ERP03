@@ -267,8 +267,8 @@ async def test_fail_beyond_max_retries_escalates_to_reconciliation():
     assert op.retry_count == 1
 
 @pytest.mark.asyncio
-async def test_reconcile_stale_recovers_processing_operations():
-    """Stale PROCESSING operations are reset to PENDING for re-claiming."""
+async def test_reconcile_stale_recovers_processing_operations_with_bounded_backoff():
+    """A crashed worker consumes one retry and cannot immediately hot-loop."""
     business, branch, _warehouse, _user = await _bootstrap("ORCHS")
     async with SessionFactory() as session, session.begin():
         service = OperationService(session)
@@ -278,29 +278,74 @@ async def test_reconcile_stale_recovers_processing_operations():
             business_id=business.id,
             branch_id=branch.id,
             payload={"product": "widget"},
+            max_retries=3,
         )
-        await session.commit()
     async with SessionFactory() as session, session.begin():
         service = OperationService(session, worker_id="worker-a")
         op = await service.claim_next()
+        assert op is not None
         op.updated_at = datetime.now(UTC) - timedelta(hours=2)
-        await session.commit()
+
     async with SessionFactory() as session, session.begin():
         service = OperationService(session, worker_id="worker-b")
         recovered = await service.reconcile_stale(stale_after_seconds=300)
-        await session.commit()
+
     assert len(recovered) == 1
-    assert recovered[0].state == OperationState.PENDING
+    assert recovered[0].state == OperationState.FAILED
+    assert recovered[0].retry_count == 1
+    assert recovered[0].error_code == "WORKER_LEASE_EXPIRED"
+    assert recovered[0].backoff_until is not None
     assert recovered[0].claimed_by is None
     assert recovered[0].claimed_at is None
 
     async with SessionFactory() as session, session.begin():
         service = OperationService(session, worker_id="worker-b")
+        assert await service.claim_next() is None
+        operation = await session.scalar(
+            select(Operation).where(Operation.operation_id == "orch-s-001")
+        )
+        assert operation is not None
+        operation.backoff_until = datetime.now(UTC) - timedelta(seconds=1)
+
+    async with SessionFactory() as session, session.begin():
+        service = OperationService(session, worker_id="worker-b")
         reclaimed = await service.claim_next()
-        await session.commit()
     assert reclaimed is not None
     assert reclaimed.state == OperationState.PROCESSING
     assert reclaimed.claimed_by == "worker-b"
+    assert reclaimed.error_code is None
+    assert reclaimed.backoff_until is None
+
+
+@pytest.mark.asyncio
+async def test_reconcile_stale_escalates_when_crash_retry_limit_is_reached():
+    """Repeated worker crashes stop automatic retries and require manual review."""
+    business, branch, _warehouse, _user = await _bootstrap("ORCHSFINAL")
+    async with SessionFactory() as session, session.begin():
+        service = OperationService(session)
+        await service.create_operation(
+            operation_id="orch-s-final-001",
+            operation_type="pos.sale",
+            business_id=business.id,
+            branch_id=branch.id,
+            payload={"product": "widget"},
+            max_retries=1,
+        )
+    async with SessionFactory() as session, session.begin():
+        service = OperationService(session, worker_id="worker-a")
+        operation = await service.claim_next()
+        assert operation is not None
+        operation.updated_at = datetime.now(UTC) - timedelta(hours=2)
+
+    async with SessionFactory() as session, session.begin():
+        service = OperationService(session, worker_id="worker-b")
+        recovered = await service.reconcile_stale(stale_after_seconds=300)
+
+    assert len(recovered) == 1
+    assert recovered[0].state == OperationState.RECONCILIATION_REQUIRED
+    assert recovered[0].retry_count == 1
+    assert recovered[0].error_code == "WORKER_LEASE_EXPIRED"
+    assert recovered[0].backoff_until is None
 
 @pytest.mark.asyncio
 async def test_heartbeat_renews_lease_and_prevents_stale_reconciliation():
@@ -357,6 +402,9 @@ async def test_stale_worker_cannot_commit_after_operation_is_reclaimed():
             new_service = OperationService(session, worker_id="worker-b")
             recovered = await new_service.reconcile_stale(stale_after_seconds=300)
             assert len(recovered) == 1
+            operation = await new_service.get_operation("orch-fence-001")
+            assert operation is not None
+            operation.backoff_until = datetime.now(UTC) - timedelta(seconds=1)
             reclaimed = await new_service.claim_next()
             assert reclaimed is not None
             assert reclaimed.claimed_by == "worker-b"
