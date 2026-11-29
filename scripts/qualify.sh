@@ -96,7 +96,12 @@ import asyncpg
 
 async def main():
     try:
-        conn = await asyncpg.connect(os.environ["DATABASE_URL"], timeout=5)
+        dsn = os.environ["DATABASE_URL"]
+        # DATABASE_URL is shared with SQLAlchemy and uses its +asyncpg
+        # dialect marker. asyncpg.connect expects a native PostgreSQL URI.
+        if dsn.startswith("postgresql+asyncpg://"):
+            dsn = "postgresql://" + dsn.removeprefix("postgresql+asyncpg://")
+        conn = await asyncpg.connect(dsn, timeout=5)
         await conn.execute("SELECT 1")
         await conn.close()
     except Exception as exc:
