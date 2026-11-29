@@ -37,6 +37,12 @@ def _page_payload(page: Page, model) -> PageResponse:
         has_more=page.has_more,
     )
 
+def _claim_branch_id(claims: dict) -> UUID | None:
+    """Return the branch restriction carried by the verified principal."""
+    value = claims.get("branch_id")
+    return UUID(value) if value else None
+
+
 
 @router.post("/products", response_model=ProductResponse, status_code=201)
 async def create_product(
@@ -47,6 +53,7 @@ async def create_product(
 ) -> ProductResponse:
     product = await catalog.create_product(
         session,
+        claims=claims,
         business_id=UUID(claims["business_id"]),
         **payload.model_dump(),
     )
@@ -66,6 +73,7 @@ async def list_products(
     page = await catalog.list_products(
         session,
         business_id=UUID(claims["business_id"]),
+        branch_id=_claim_branch_id(claims),
         search=search,
         include_inactive=include_inactive,
         limit=limit,
@@ -87,6 +95,7 @@ async def set_product_active(
         business_id=UUID(claims["business_id"]),
         product_id=product_id,
         active=payload.active,
+        branch_id=_claim_branch_id(claims),
     )
     return ProductResponse.model_validate(product)
 
@@ -120,6 +129,7 @@ async def list_customers(
     page = await catalog.list_customers(
         session,
         business_id=UUID(claims["business_id"]),
+        branch_id=_claim_branch_id(claims),
         search=search,
         include_inactive=include_inactive,
         limit=limit,
@@ -157,6 +167,7 @@ async def list_suppliers(
     page = await catalog.list_suppliers(
         session,
         business_id=UUID(claims["business_id"]),
+        branch_id=_claim_branch_id(claims),
         search=search,
         include_inactive=include_inactive,
         limit=limit,
