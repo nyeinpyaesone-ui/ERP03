@@ -269,27 +269,22 @@ async def reconcile_operation_manually(
     """Run one audited handler attempt for a manually approved operation."""
     if not confirm:
         raise ValueError("manual reconciliation requires explicit confirmation")
-    worker_id = f"manual:{operator.strip()}"
+    worker_id = f"manual:{operator.strip()[:120]}"
     registry = build_default_registry()
     async with SessionFactory() as session, session.begin():
         service = OperationService(session, worker_id=worker_id)
-        operation = await service.claim_for_manual_reconciliation(
+        existing = await service.get_operation(operation_id)
+        if existing is None:
+            raise ValueError("operation_id was not found")
+        handler = registry.get(existing.operation_type)
+        if handler is None:
+            raise ValueError("operation type has no registered recovery handler")
+        await service.claim_for_manual_reconciliation(
             operation_id,
             operator=operator,
             reason=reason,
         )
-        operation_type = operation.operation_type
 
-    handler = registry.get(operation_type)
-    if handler is None:
-        await _record_failure(
-            operation_id,
-            worker_id,
-            error_code="UNHANDLED_OPERATION_TYPE",
-            error_message="No registered handler exists for this operation type",
-            permanent=True,
-        )
-        return
     await _execute_claimed_operation(
         operation_id,
         worker_id=worker_id,
