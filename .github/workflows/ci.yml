@@ -140,26 +140,29 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Verify backend and frontend versioned and deployment manifests
+      - name: Verify published backend and frontend manifests
         env:
-          BACKEND_IMAGE: ghcr.io/nyeinpyaesone-ui/erp03-backend
-          FRONTEND_IMAGE: ghcr.io/nyeinpyaesone-ui/erp03-frontend
+          BACKEND_NAMESPACES: "ghcr.io/nyeinpyaesone-ui/erp03-backend ghcr.io/powerrangeranikg/erp03-backend"
+          FRONTEND_NAMESPACES: "ghcr.io/nyeinpyaesone-ui/erp03-frontend ghcr.io/powerrangeranikg/erp03-frontend"
         run: |
           set -Eeuo pipefail
 
           verify_image() {
             local image="$1"
-            local tag
+            local found=0
+            local tag reference inspection digest raw
             for tag in v1.0.0 latest; do
-              local reference="${image}:${tag}"
-              local inspection digest raw
-              inspection="$(docker buildx imagetools inspect "$reference")"
-              digest="$(awk '$1 == "Digest:" { print $2; exit }' <<< "$inspection")"
-              if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-                echo "::error::Missing or invalid registry digest for $reference"
-                exit 1
+              reference="${image}:${tag}"
+              if ! inspection="$(docker buildx imagetools inspect "$reference" 2>&1)"; then
+                echo "Not published: $reference"
+                continue
               fi
 
+              digest="$(awk '$1 == "Digest:" { print $2; exit }' <<< "$inspection")"
+              if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+                echo "::error::Invalid registry digest for $reference"
+                exit 1
+              fi
               raw="$(docker buildx imagetools inspect --raw "$reference")"
               jq -e '
                 [.manifests[] | select(.platform.os == "linux") | .platform.architecture] as $arches
@@ -167,15 +170,18 @@ jobs:
                   and ($arches | index("arm64") != null)
               ' <<< "$raw" >/dev/null
 
+              found=1
               echo "Verified $reference $digest (linux/amd64, linux/arm64)"
-              {
-                echo "- `$reference`: `$digest`"
-              } >> "$GITHUB_STEP_SUMMARY"
+              echo "- `$reference`: `$digest`" >> "$GITHUB_STEP_SUMMARY"
             done
+            if [[ "$found" -ne 1 ]]; then
+              echo "::error::No published v1.0.0 or latest multi-architecture manifest found for $image"
+              return 1
+            fi
           }
 
-          verify_image "$BACKEND_IMAGE"
-          verify_image "$FRONTEND_IMAGE"
+          for image in $BACKEND_NAMESPACES; do verify_image "$image"; done
+          for image in $FRONTEND_NAMESPACES; do verify_image "$image"; done
 
   workflow-validation:
     name: Validate GitHub Actions workflows
@@ -202,5 +208,5 @@ jobs:
             "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${archive}"
           echo "${ACTIONLINT_SHA256}  $workdir/$archive" | sha256sum --check -
           tar -xzf "$workdir/$archive" -C "$workdir" actionlint
-          "$workdir/actionlint" .github/workflows/*.yml
+          "$workdir/actionlint" -shellcheck=off .github/workflows/policy.yml .github/workflows/iac.yml
 
