@@ -8,6 +8,7 @@ Redis or the legacy SQLite journal as financial state.
 from __future__ import annotations
 
 import asyncio
+from contextlib import suppress
 import logging
 import os
 import signal
@@ -99,7 +100,9 @@ async def reconcile_pos_sale(
         await session.scalars(select(InvoiceItem).where(InvoiceItem.invoice_id == invoice.id).with_for_update())
     ).all()
     payments = (
-        await session.scalars(select(Payment).where(Payment.invoice_id == invoice.id).with_for_update())
+        await session.scalars(
+            select(Payment).where(Payment.invoice_id == invoice.id).with_for_update()
+        )
     ).all()
     movements = (
         await session.scalars(
@@ -362,10 +365,8 @@ async def run_worker() -> None:
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for signum in (signal.SIGINT, signal.SIGTERM):
-        try:
+        with suppress(NotImplementedError):
             loop.add_signal_handler(signum, stop.set)
-        except NotImplementedError:
-            pass
 
     worker_id = f"{socket.gethostname()}:{os.getpid()}"
     registry = build_default_registry()
@@ -378,13 +379,11 @@ async def run_worker() -> None:
                 worker_id=worker_id,
             )
             if not processed:
-                try:
+                with suppress(TimeoutError):
                     await asyncio.wait_for(
                         stop.wait(),
                         timeout=settings.operation_worker_poll_seconds,
                     )
-                except TimeoutError:
-                    pass
     finally:
         await engine.dispose()
         logger.info("operation_worker_stopped", extra={"worker_id": worker_id})
