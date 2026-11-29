@@ -7,7 +7,6 @@ import pytest
 from app.schemas.sales import SaleLineRequest, SalePaymentRequest
 from pydantic import ValidationError
 
-
 PRODUCT_ID = UUID("11111111-1111-1111-1111-111111111111")
 
 
