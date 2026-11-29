@@ -43,6 +43,7 @@ async def _bootstrap(prefix: str):
             owner_name="Owner",
         )
 
+
 @pytest.mark.asyncio
 async def test_bootstrap_login_and_pos_sale_round_trip():
     business, branch, warehouse, user = await _bootstrap("IT")
@@ -146,6 +147,7 @@ async def test_bootstrap_login_and_pos_sale_round_trip():
         assert invoice is not None
         assert invoice.paid == Decimal("200.00")
 
+
 @pytest.mark.asyncio
 async def test_pos_sale_rollback_restores_stock_and_operation_after_post_mutation_failure(
     monkeypatch,
@@ -212,6 +214,7 @@ async def test_pos_sale_rollback_restores_stock_and_operation_after_post_mutatio
         )
         assert operation is None
 
+
 @pytest.mark.asyncio
 @_requires_concurrent_db
 async def test_concurrent_sales_cannot_oversell_stock():
@@ -268,6 +271,7 @@ async def test_concurrent_sales_cannot_oversell_stock():
         )
         assert balance is not None
         assert balance.quantity == Decimal("0")
+
 
 @pytest.mark.skipif(
     os.environ.get("DATABASE_URL", "").startswith("sqlite"),
@@ -342,6 +346,7 @@ async def test_concurrent_replay_with_same_idempotency_key_commits_once():
     assert len(invoices) == 1
     assert operation is not None and operation.state == OperationState.COMMITTED
 
+
 @pytest.mark.asyncio
 async def test_owner_token_cannot_cross_branch_boundary():
     business, branch, warehouse, user = await _bootstrap("BR")
@@ -410,6 +415,7 @@ async def test_owner_token_cannot_cross_branch_boundary():
             },
         )
         assert sale.status_code == 403
+
 
 @pytest.mark.asyncio
 async def test_pos_sale_idempotency_replays_same_invoice_without_double_stock():
