@@ -272,4 +272,4 @@ async def test_branch_scoped_catalog_reads_and_writes_cannot_cross_branches_or_t
             session, business_id=other_business.id, branch_id=other_branch.id
         )
         assert foreign_page.total == 0
-\n
+
