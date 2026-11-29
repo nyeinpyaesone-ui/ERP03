@@ -5,11 +5,11 @@ from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
-from fastapi import HTTPException
 
 from app.api.catalog import list_products
 from app.api.purchasing import receive_purchase
 from app.core.pagination import Page
+from fastapi import HTTPException
 
 
 @pytest.mark.asyncio
