@@ -84,7 +84,7 @@ GitHub image publishing needs `GITHUB_TOKEN`; the manual staging deploy workflow
 3. Capture the exact image digest for each image from its successful workflow summary.
 4. Set each target overlay to the exact digest; do not use `latest` for production.
 5. Confirm the backend/frontend digest contains both `linux/amd64` and `linux/arm64` manifests.
-6. Infrastructure image references are now pinned to Docker Hub multi-platform index digests (verified 2026-11-20): PostgreSQL `15.20-alpine3.24`, Redis `7.4.12-alpine3.22`, and Ollama `0.5.4`. PostgreSQL runs with the image's Alpine UID/GID 70 rather than an unrelated UID. Re-verify upstream digests during planned image updates; never replace them with mutable tags.
+6. Infrastructure image references are now pinned to Docker Hub multi-platform index digests (registry metadata re-verified 2026-11-29): PostgreSQL `15.20-alpine3.24`, Redis `7.4.12-alpine3.22`, and Ollama `0.5.4`. PostgreSQL runs with the image's Alpine UID/GID 70 rather than an unrelated UID. Re-verify upstream digests during planned image updates; never replace them with mutable tags.
 
 Useful inspection commands:
 
