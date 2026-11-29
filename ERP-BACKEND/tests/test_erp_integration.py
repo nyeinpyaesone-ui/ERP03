@@ -502,16 +502,17 @@ async def test_pos_worker_reconciles_existing_sale_without_replaying_side_effect
         )
 
     idempotency_key = f"{business.id}:worker-pos-{uuid4().hex}"
-    sale = await create_pos_sale(
-        SessionFactory(),
-        business_id=business.id,
-        branch_id=branch.id,
-        warehouse_id=warehouse.id,
-        invoice_no=f"INV-{uuid4().hex[:8]}",
-        lines=[SaleLine(product.id, Decimal("2"))],
-        payments=[SalePayment(method="cash", amount=Decimal("40.00"))],
-        idempotency_key=idempotency_key,
-    )
+    async with SessionFactory() as session:
+        sale = await create_pos_sale(
+            session,
+            business_id=business.id,
+            branch_id=branch.id,
+            warehouse_id=warehouse.id,
+            invoice_no=f"INV-{uuid4().hex[:8]}",
+            lines=[SaleLine(product.id, Decimal("2"))],
+            payments=[SalePayment(method="cash", amount=Decimal("40.00"))],
+            idempotency_key=idempotency_key,
+        )
 
     operation_id = sale_operation_id(business.id, branch.id, idempotency_key)
     async with SessionFactory() as session, session.begin():
