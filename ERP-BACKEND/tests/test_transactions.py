@@ -2,15 +2,15 @@ import sqlite3
 import threading
 from uuid import uuid4
 
-import pytest
-
 from app.api.transactions import _business_id, get_store, reset_store, transaction_access
 from app.core.transaction_store import TransactionStore
 from app.main import app
+import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-pytestmark = pytest.mark.requires_database  # durable SQLite journal under /tmp, no PostgreSQL needed
+# Durable SQLite journal under /tmp; no PostgreSQL needed.
+pytestmark = pytest.mark.requires_database
 
 
 @pytest.fixture(autouse=True)
