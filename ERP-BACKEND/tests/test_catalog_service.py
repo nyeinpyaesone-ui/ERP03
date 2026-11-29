@@ -257,3 +257,17 @@ async def test_catalog_and_receiving_writes_reject_foreign_tenant_branches():
                 warehouse_id=warehouse_b.id,
                 lines=[(uuid4(), Decimal("1"), Decimal("1.00"))],
             )
+
+        branch_scoped_claims = {
+            "business_id": str(tenant_a.id),
+            "branch_id": str(_branch_a.id),
+        }
+        with pytest.raises(ForbiddenError, match="Branch access denied"):
+            await receive_purchase_lines(
+                session,
+                business_id=tenant_a.id,
+                branch_id=branch_b.id,
+                warehouse_id=warehouse_b.id,
+                lines=[(uuid4(), Decimal("1"), Decimal("1.00"))],
+                claims=branch_scoped_claims,
+            )
