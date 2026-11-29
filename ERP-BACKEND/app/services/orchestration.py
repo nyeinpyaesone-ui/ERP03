@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError
 from app.core.operation_metrics import record_operation_retry, record_operation_transition
+from app.models.audit import AuditAction, AuditLog
 from app.models.operations import (
     Operation,
     OperationState,
@@ -342,6 +343,57 @@ class OperationService:
         await self.session.flush()
         self._record_transition(operation, previous_state, operation.state.value)
         record_operation_retry(operation.operation_type, error_code)
+
+    async def claim_for_manual_reconciliation(
+        self,
+        operation_id: str,
+        *,
+        operator: str,
+        reason: str,
+    ) -> Operation:
+        """Claim a reconciliation-required operation after an explicit operator decision."""
+        operator = operator.strip()
+        reason = reason.strip()
+        if not operator or len(operator) > 128:
+            raise ValueError("operator must be 1-128 characters")
+        if len(reason) < 10 or len(reason) > 1000:
+            raise ValueError("reason must be 10-1000 characters")
+
+        operation = await self.session.scalar(
+            select(Operation)
+            .where(Operation.operation_id == operation_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if (
+            operation is None
+            or operation.state != OperationState.RECONCILIATION_REQUIRED
+            or not operation.can_transition_to(OperationState.PROCESSING)
+        ):
+            raise ConflictError("Only reconciliation-required operations can be manually claimed")
+
+        previous_state = operation.state.value
+        now = datetime.now(UTC)
+        operation.state = OperationState.PROCESSING
+        operation.claimed_at = now
+        operation.claimed_by = self.worker_id
+        operation.updated_at = now
+        self.session.add(
+            AuditLog(
+                business_id=operation.business_id,
+                action=AuditAction.OPERATION_RECONCILE.value,
+                resource_type="operation",
+                resource_id=operation.operation_id,
+                metadata_json={
+                    "operator": operator,
+                    "reason": reason,
+                    "previous_state": previous_state,
+                },
+            )
+        )
+        await self.session.flush()
+        self._record_transition(operation, previous_state, OperationState.PROCESSING.value)
+        return operation
 
     async def cancel_operation(self, operation: Operation) -> None:
         """Cancel a non-terminal operation for controlled manual recovery."""
