@@ -24,7 +24,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError
-from app.core.operation_metrics import record_operation_retry, record_operation_transition
+from app.core.operation_metrics import (
+    defer_until_commit,
+    record_operation_retry,
+    record_operation_transition,
+)
 from app.models.audit import AuditAction, AuditLog
 from app.models.operations import (
     Operation,
@@ -42,7 +46,6 @@ class OperationService:
         self.worker_id = worker_id or f"worker-{id(self)}"
 
     def _record_transition(self, operation: Operation, from_state: str, to_state: str) -> None:
-        record_operation_transition(operation.operation_type, from_state, to_state)
         fields = {
             "operation_id": operation.operation_id,
             "operation_type": operation.operation_type,
@@ -55,7 +58,16 @@ class OperationService:
         request_id = operation.payload_json.get("request_id")
         if isinstance(request_id, str):
             fields["request_id"] = request_id
-        logger.info("operation_state_transition", extra=fields)
+
+        # Metrics and transition logs describe durable state, so defer both
+        # until the outer PostgreSQL transaction commits. Rollbacks discard them.
+        defer_until_commit(
+            self.session.sync_session,
+            lambda: (
+                record_operation_transition(operation.operation_type, from_state, to_state),
+                logger.info("operation_state_transition", extra=fields),
+            ),
+        )
 
     # ------------------------------------------------------------------ create
 
@@ -348,7 +360,10 @@ class OperationService:
             operation.state = OperationState.FAILED
         await self.session.flush()
         self._record_transition(operation, previous_state, operation.state.value)
-        record_operation_retry(operation.operation_type, error_code)
+        defer_until_commit(
+            self.session.sync_session,
+            lambda: record_operation_retry(operation.operation_type, error_code),
+        )
 
     async def claim_for_manual_reconciliation(
         self,
