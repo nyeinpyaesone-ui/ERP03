@@ -8,7 +8,6 @@ resources:
   - postgres.yaml
   - ollama.yaml
   - backend-deployment.yaml
-  - operation-worker-deployment.yaml
   - backend-service.yaml
   - frontend-deployment.yaml
   - frontend-service.yaml
