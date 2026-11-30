@@ -47,6 +47,7 @@ async def create_product(
 ) -> ProductResponse:
     product = await catalog.create_product(
         session,
+        claims=claims,
         business_id=UUID(claims["business_id"]),
         **payload.model_dump(),
     )
