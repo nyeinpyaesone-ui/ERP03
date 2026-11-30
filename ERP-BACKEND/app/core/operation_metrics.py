@@ -30,10 +30,14 @@ _OUTCOME_KEY = "erp03_transaction_outcome"
 def defer_until_commit(session: Session, callback: Callable[[], None]) -> None:
     """Run an observation only if the outer database transaction commits.
 
-    Nested savepoint events do not flush the queue. The final outer transaction
-    outcome decides whether callbacks run or are discarded, preventing rolled
-    back state changes from appearing as durable metrics or logs.
+    Callbacks must be registered in the outer transaction, never inside a
+    savepoint. This keeps a rolled-back nested unit of work from leaking an
+    observation into a later successful outer commit.
     """
+    if session.in_nested_transaction():
+        raise RuntimeError("after-commit observers must be registered outside savepoints")
+    if session.get_transaction() is None:
+        raise RuntimeError("after-commit observers require an active transaction")
     callbacks = session.info.setdefault(_CALLBACKS_KEY, [])
     callbacks.append(callback)
 
