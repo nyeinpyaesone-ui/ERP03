@@ -25,21 +25,21 @@ Run from repo root unless noted.
 | Full setup (dev env) | `./scripts/setup.sh` |
 | Full gate (completion) | `bash scripts/agent/verify.sh` |
 | Lint + format | `cd ERP-BACKEND && ruff check app tests alembic && ruff format --check app tests alembic` |
-| Tests | `cd ERP-BACKEND && pytest -q` (57 passed, 1 skipped — PG-only concurrency test skips on SQLite) |
+| Tests | `cd ERP-BACKEND && pytest -q` (report the current run output; PostgreSQL-only tests must be validated against PostgreSQL CI) |
 | Single test | `cd ERP-BACKEND && .venv/bin/pytest tests/test_api.py -k <name> -q` |
-| Alembic head | `cd ERP-BACKEND && .venv/bin/alembic heads` (single head expected — currently `0009_invoice_numbering_index`) |
+| Alembic head | `cd ERP-BACKEND && .venv/bin/alembic heads` (verify the current head count in the provisioned backend environment) |
 | Migrate | `cd ERP-BACKEND && DATABASE_URL=<url> .venv/bin/alembic upgrade head` (before backend start) |
-| Frontend build | `./scripts/build-frontend.sh` (Vite 5.4.11) |
+| Frontend build | `./scripts/build-frontend.sh` (Vite 8.4.0 from `frontend/package-lock.json`) |
 | Start backend | `cd ERP-BACKEND && .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000` |
 
-CI uses Python 3.12 / Node 22; local Python may be 3.14 (asyncpg 0.32.0 works on 3.14). Frontend is Vite 5.4.11 (not Vite 7).
+CI uses Python 3.12 and Node 22. The frontend lockfile resolves Vite 8.4.0, whose Node engine range is `^20.19.0 || >=22.12.0`. Use `bash scripts/agent/bootstrap.sh` to validate the local environment.
 
 ## Critical invariants (verify before changes)
 
 | Invariant | How to check |
 |-----------|--------------|
 | GitHub Actions pinned to full commit SHAs | `python scripts/pin-github-actions.py --check` must PASS (`sha_pinning_required=true`; 23 refs) |
-| Single Alembic head | `alembic heads` returns one revision (`0009_invoice_numbering_index`) |
+| Single Alembic head | `alembic heads` must return exactly one revision; verify in the provisioned backend environment |
 | `Settings.extra == "forbid"` | Any undeclared env var → startup crash (`app/core/config.py`) |
 | Production rejects SQLite | `ENVIRONMENT=production` + SQLite URL → `ValueError` (`app/core/config.py`) |
 | Ruff config in `pyproject.toml` | target-version py312, line-length 100, excludes `alembic/versions` from src but `ruff check` still scans `alembic/` dir |
@@ -59,7 +59,7 @@ Never commit real credentials, `.env` files, or anything under `secrets/` or `.a
 
 ## Database & migrations
 
-- Single head only (`0009_invoice_numbering_index`); review generated migrations in `alembic/versions/`.
+- Keep one Alembic head; verify the current revision with `alembic heads` before migration or release.
 - `alembic upgrade head` before starting the backend.
 - Integration tests require PostgreSQL; `qualify.sh` falls back to hermetic SQLite when PG is unreachable (expected in proot/Termux).
 - Markers: `integration`, `requires_database`. There is no `postgres` marker.
