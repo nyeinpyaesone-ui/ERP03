@@ -509,8 +509,14 @@ async def test_manual_pos_reconciliation_is_audited_and_side_effect_safe():
             branch_id=branch.id,
             warehouse_id=warehouse.id,
             invoice_no=f"INV-{uuid4().hex[:8]}",
-            lines=[SaleLine(product.id, Decimal("2"))],
-            payments=[SalePayment(method="cash", amount=Decimal("40.00"))],
+            # Two half-cent line extensions round individually to 0.01,
+            # while the invoice-level subtotal rounds the combined 0.01 once.
+            # Reconciliation must follow the same distinct rounding rules.
+            lines=[
+                SaleLine(product.id, Decimal("0.1"), unit_price=Decimal("0.05")),
+                SaleLine(product.id, Decimal("0.1"), unit_price=Decimal("0.05")),
+            ],
+            payments=[SalePayment(method="cash", amount=Decimal("0.01"))],
             idempotency_key=idempotency_key,
         )
 
@@ -570,6 +576,6 @@ async def test_manual_pos_reconciliation_is_audited_and_side_effect_safe():
     assert audit.metadata_json["operator"] == "integration-operator"
     assert operation is not None and operation.state == OperationState.COMMITTED
     assert operation.result_json["invoice_id"] == str(sale.invoice_id)
-    assert balance is not None and balance.quantity == Decimal("3")
+    assert balance is not None and balance.quantity == Decimal("4.800")
     assert len(payments) == 1
-    assert len(movements) == 1
+    assert len(movements) == 2
