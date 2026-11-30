@@ -52,7 +52,8 @@ jobs:
           set -Eeuo pipefail
           base_ref="origin/${GITHUB_BASE_REF:-main}"
           mapfile -t changed_python_files < <(
-            git diff --name-only --diff-filter=ACMR "${base_ref}...HEAD" -- '*.py'
+            git -C .. diff --name-only --diff-filter=ACMR "${base_ref}...HEAD" -- 'ERP-BACKEND/**/*.py' 'ERP-BACKEND/*.py' |
+              sed -n 's#^ERP-BACKEND/##p'
           )
           if (( ${#changed_python_files[@]} )); then
             black --check "${changed_python_files[@]}"
