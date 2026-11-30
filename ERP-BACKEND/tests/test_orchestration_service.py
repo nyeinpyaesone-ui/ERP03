@@ -365,6 +365,38 @@ async def test_reconcile_stale_recovers_processing_operations_with_bounded_backo
 
 
 @pytest.mark.asyncio
+async def test_stale_recovery_retry_metric_is_discarded_on_rollback(monkeypatch):
+    """A rolled-back stale recovery must not publish a retry metric."""
+    business, branch, _warehouse, _user = await _bootstrap("ORCHSROLLBACK")
+    async with SessionFactory() as session, session.begin():
+        service = OperationService(session)
+        await service.create_operation(
+            operation_id="orch-stale-rollback",
+            operation_type="pos.sale",
+            business_id=business.id,
+            branch_id=branch.id,
+            payload={"product": "widget"},
+            max_retries=3,
+        )
+    async with SessionFactory() as session, session.begin():
+        operation = await OperationService(session, worker_id="worker-a").claim_next()
+        assert operation is not None
+        operation.updated_at = datetime.now(UTC) - timedelta(hours=2)
+
+    observer = Mock()
+    monkeypatch.setattr("app.services.orchestration.record_operation_retry", observer)
+    with pytest.raises(RuntimeError, match="rollback stale recovery"):
+        async with SessionFactory() as session:
+            async with session.begin():
+                recovered = await OperationService(
+                    session, worker_id="worker-b"
+                ).reconcile_stale(stale_after_seconds=300)
+                assert len(recovered) == 1
+                raise RuntimeError("rollback stale recovery")
+    observer.assert_not_called()
+
+
+@pytest.mark.asyncio
 async def test_reconcile_stale_escalates_when_crash_retry_limit_is_reached():
     """Repeated worker crashes stop automatic retries and require manual review."""
     business, branch, _warehouse, _user = await _bootstrap("ORCHSFINAL")
