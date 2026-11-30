@@ -65,6 +65,23 @@ async def _bootstrap(prefix: str):
 
 
 @pytest.mark.asyncio
+async def test_after_commit_observers_cannot_be_registered_inside_savepoints():
+    """Reject nested registration so rolled-back savepoints cannot leak callbacks."""
+    outer_callback = Mock()
+    nested_callback = Mock()
+    async with SessionFactory() as session:
+        async with session.begin():
+            defer_until_commit(session.sync_session, outer_callback)
+            with pytest.raises(RuntimeError, match="outside savepoints"):
+                async with session.begin_nested():
+                    defer_until_commit(session.sync_session, nested_callback)
+            outer_callback.assert_not_called()
+            nested_callback.assert_not_called()
+        outer_callback.assert_called_once_with()
+        nested_callback.assert_not_called()
+
+
+@pytest.mark.asyncio
 async def test_create_operation_is_idempotent_by_operation_id():
     """Same operation_id returns the existing operation (no duplicate)."""
     business, branch, _warehouse, _user = await _bootstrap("ORCH")
