@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from typing import Any
 
 from prometheus_client import Counter
 from sqlalchemy import event
@@ -48,7 +49,7 @@ def _mark_transaction_rolled_back(session: Session) -> None:
 
 
 @event.listens_for(Session, "after_transaction_end")
-def _flush_after_outer_transaction(session: Session, transaction) -> None:
+def _flush_after_outer_transaction(session: Session, transaction: Any) -> None:
     if transaction.parent is not None:
         return
     callbacks = session.info.pop(_CALLBACKS_KEY, [])
