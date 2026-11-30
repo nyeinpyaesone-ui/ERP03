@@ -2,12 +2,14 @@
 
 import asyncio
 import os
+from unittest.mock import Mock
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
 from app.core.config import Settings
 from app.core.errors import ConflictError
+from app.core.operation_metrics import defer_until_commit
 from app.db.session import SessionFactory
 from app.models.operations import Operation, OperationState
 from app.services.bootstrap import bootstrap_business
@@ -19,6 +21,24 @@ from app.workers.operations import (
 )
 from pydantic import ValidationError
 from sqlalchemy import delete, select
+
+
+@pytest.mark.asyncio
+async def test_after_commit_observers_are_discarded_on_rollback_and_flushed_on_commit():
+    """Only the outer transaction commit may publish durable observations."""
+    rolled_back = Mock()
+    with pytest.raises(RuntimeError, match="force rollback"):
+        async with SessionFactory() as session:
+            async with session.begin():
+                defer_until_commit(session.sync_session, rolled_back)
+                raise RuntimeError("force rollback")
+    rolled_back.assert_not_called()
+
+    committed = Mock()
+    async with SessionFactory() as session:
+        async with session.begin():
+            defer_until_commit(session.sync_session, committed)
+        committed.assert_called_once_with()
 
 
 @pytest.fixture(autouse=True)
