@@ -46,7 +46,7 @@ write_evidence() {
   QUALIFY_USED_PG="$QUALIFY_USED_PG" \
   QUALIFY_CURRENT="$QUALIFY_CURRENT" \
   QUALIFY_RESULT="$result" \
-  QUALIFY_STEPS_JSON="$(printf '%s\\n' "${QUALIFY_STEPS[@]}")" \
+  QUALIFY_STEPS_JSON="$(printf '%s\n' "${QUALIFY_STEPS[@]}")" \
   python3 - "$QUALIFY_JSON" <<'PY'
 import json
 import os
@@ -65,7 +65,7 @@ payload = {
 }
 target = Path(sys.argv[1])
 target.parent.mkdir(parents=True, exist_ok=True)
-target.write_text(json.dumps(payload, separators=(",", ":")) + "\\n", encoding="utf-8")
+target.write_text(json.dumps(payload, separators=(",", ":")) + "\n", encoding="utf-8")
 PY
 }
 
