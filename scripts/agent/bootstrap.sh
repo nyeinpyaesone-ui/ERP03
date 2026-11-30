@@ -27,16 +27,33 @@ MSG
 fi
 
 if ! command -v node >/dev/null 2>&1; then
-  echo "ERROR: node not found (need >= 20.19; CI uses 22)" >&2
+  echo "ERROR: node not found (Vite 8 requires Node >=20.19 or >=22.12)" >&2
   exit 4
 fi
 
-NODE_MAJOR="$(node -v | sed 's/^v\([0-9]*\).*/\1/')"
-if [ "$NODE_MAJOR" -lt 20 ]; then
-  echo "ERROR: node $(node -v) too old (Vite 7 needs >= 20.19)" >&2
+NODE_VERSION="$(node -p 'process.versions.node')"
+IFS=. read -r NODE_MAJOR NODE_MINOR NODE_PATCH <<< "$NODE_VERSION"
+NODE_MAJOR="${NODE_MAJOR:-0}"
+NODE_MINOR="${NODE_MINOR:-0}"
+
+NODE_SUPPORTED=0
+if (( NODE_MAJOR == 20 && NODE_MINOR >= 19 )); then
+  NODE_SUPPORTED=1
+elif (( NODE_MAJOR == 22 && NODE_MINOR >= 12 )); then
+  NODE_SUPPORTED=1
+elif (( NODE_MAJOR > 22 )); then
+  NODE_SUPPORTED=1
+fi
+
+if (( NODE_SUPPORTED != 1 )); then
+  echo "ERROR: Node ${NODE_VERSION} is unsupported by the locked Vite 8 engine range." >&2
+  echo "Use Node >=20.19.0 (20.x) or >=22.12.0 (22.x or newer)." >&2
   exit 4
 fi
-[ "$NODE_MAJOR" -eq 22 ] || echo "warn: CI uses Node 22, found $(node -v)" >&2
+
+if (( NODE_MAJOR != 22 )); then
+  echo "warn: CI currently uses Node 22; local runtime is Node ${NODE_VERSION}" >&2
+fi
 
 # Toolchain, venv, pinned backend deps, .env generation. Idempotent.
 bash scripts/setup.sh --skip-frontend --env-type development
