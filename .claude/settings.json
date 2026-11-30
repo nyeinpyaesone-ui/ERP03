@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./.env.compose)",
+      "Read(./ERP-BACKEND/.env)",
+      "Read(./secrets/**)",
+      "Read(./.agent/**)",
+      "Edit(./.env)",
+      "Edit(./.env.*)",
+      "Edit(./.env.compose)",
+      "Edit(./ERP-BACKEND/.env)",
+      "Edit(./secrets/**)",
+      "Edit(./.agent/**)",
+      "Write(./.env)",
+      "Write(./.env.*)",
+      "Write(./.env.compose)",
+      "Write(./ERP-BACKEND/.env)",
+      "Write(./secrets/**)",
+      "Write(./.agent/**)"
+    ]
+  }
+}
