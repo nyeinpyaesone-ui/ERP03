@@ -227,8 +227,6 @@ jobs:
           tar -xzf "$workdir/$archive" -C "$workdir" actionlint
           "$workdir/actionlint" -shellcheck=off .github/workflows/*.yml
 
-  docker-publish-contract:
-
   workflow-contract:
     name: Workflow contract tests
     runs-on: ubuntu-latest
