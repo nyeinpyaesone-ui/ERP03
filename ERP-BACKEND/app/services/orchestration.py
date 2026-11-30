@@ -489,5 +489,10 @@ class OperationService:
             self._record_transition(
                 operation, OperationState.PROCESSING.value, operation.state.value
             )
-            record_operation_retry(operation.operation_type, "WORKER_LEASE_EXPIRED")
+            defer_until_commit(
+                self.session.sync_session,
+                lambda op_type=operation.operation_type: record_operation_retry(
+                    op_type, "WORKER_LEASE_EXPIRED"
+                ),
+            )
         return recovered
