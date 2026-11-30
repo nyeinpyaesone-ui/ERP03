@@ -40,18 +40,33 @@ write_evidence() {
     [ "$result" = "FAIL" ] && printf 'FAIL\t%s\n' "$QUALIFY_CURRENT" >> "$QUALIFY_LOG"
   fi
   [ -n "$QUALIFY_JSON" ] || return 0
-  {
-    printf '{"env":"%s","arch":"%s","commit":"%s","used_pg":%s,"steps":[' \
-      "${AGENT_ENV_NAME:-local}" "$(uname -m)" \
-      "$(git -C "$ROOT_DIR" rev-parse --short HEAD 2>/dev/null || echo none)" \
-      "$QUALIFY_USED_PG"
-    local first=1
-    for s in "${QUALIFY_STEPS[@]}"; do
-      [ "$first" -eq 1 ] && first=0 || printf ','
-      printf '"%s"' "$s"
-    done
-    printf '],"current":"%s","result":"%s"}\n' "$QUALIFY_CURRENT" "$result"
-  } > "$QUALIFY_JSON"
+  QUALIFY_ENV="${AGENT_ENV_NAME:-local}" \
+  QUALIFY_ARCH="$(uname -m)" \
+  QUALIFY_COMMIT="$(git -C "$ROOT_DIR" rev-parse --short HEAD 2>/dev/null || echo none)" \
+  QUALIFY_USED_PG="$QUALIFY_USED_PG" \
+  QUALIFY_CURRENT="$QUALIFY_CURRENT" \
+  QUALIFY_RESULT="$result" \
+  QUALIFY_STEPS_JSON="$(printf '%s\\n' "${QUALIFY_STEPS[@]}")" \
+  python3 - "$QUALIFY_JSON" <<'PY'
+import json
+import os
+import sys
+from pathlib import Path
+
+steps = [line for line in os.environ["QUALIFY_STEPS_JSON"].splitlines() if line]
+payload = {
+    "env": os.environ["QUALIFY_ENV"],
+    "arch": os.environ["QUALIFY_ARCH"],
+    "commit": os.environ["QUALIFY_COMMIT"],
+    "used_pg": os.environ["QUALIFY_USED_PG"].lower() == "true",
+    "steps": steps,
+    "current": os.environ["QUALIFY_CURRENT"],
+    "result": os.environ["QUALIFY_RESULT"],
+}
+target = Path(sys.argv[1])
+target.parent.mkdir(parents=True, exist_ok=True)
+target.write_text(json.dumps(payload, separators=(",", ":")) + "\\n", encoding="utf-8")
+PY
 }
 
 trap 'rc=$?; trap - EXIT; write_evidence "$rc"; exit "$rc"' EXIT
@@ -97,18 +112,26 @@ probe_postgres() {
   [[ "$url" == postgresql+asyncpg://* ]] || return 1
 
   for ((attempt = 1; attempt <= attempts; attempt++)); do
-    if python3 - <<EOF >/dev/null 2>&1
-import asyncio, asyncpg
+    if DATABASE_PROBE_URL="$url" python3 - <<'PY' >/dev/null 2>&1
+import asyncio
+import os
+
+import asyncpg
 from sqlalchemy.engine import make_url
-async def main():
-    driver_url = make_url("${url}").set(drivername="postgresql").render_as_string(hide_password=False)
-    conn = await asyncpg.connect(driver_url, timeout=3)
+
+async def main() -> None:
+    url = make_url(os.environ["DATABASE_PROBE_URL"])
+    if url.drivername != "postgresql+asyncpg":
+        raise SystemExit(1)
+    dsn = url.set(drivername="postgresql").render_as_string(hide_password=False)
+    conn = await asyncpg.connect(dsn=dsn, timeout=3)
     try:
         await conn.execute("SELECT 1")
     finally:
         await conn.close()
+
 asyncio.run(main())
-EOF
+PY
     then
       return 0
     fi
