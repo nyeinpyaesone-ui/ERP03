@@ -130,23 +130,34 @@ async def reconcile_pos_sale(session: AsyncSession, operation: Operation) -> dic
             "Invoice identity does not match the operation request fingerprint",
         )
 
-    subtotal = sum(
-        (_round_money(item.unit_price * item.quantity) for item in items),
-        start=Decimal("0.00"),
+    # The sale service rounds invoice-level subtotal after aggregating raw
+    # line extensions, while each persisted line_total is rounded per line.
+    # Reproduce both rules separately; summing rounded line extensions can
+    # differ from the invoice total by a cent for fractional quantities.
+    raw_subtotal = sum(
+        (item.unit_price * item.quantity for item in items),
+        start=Decimal("0"),
     )
+    subtotal = _round_money(raw_subtotal)
     discount_total = sum((item.discount for item in items), start=Decimal("0.00"))
     tax_total = sum((item.tax for item in items), start=Decimal("0.00"))
-    line_total = sum((item.line_total for item in items), start=Decimal("0.00"))
+    expected_invoice_total = subtotal - discount_total + tax_total
     paid_total = sum((payment.amount for payment in payments), start=Decimal("0.00"))
+    line_totals_match = all(
+        item.line_total
+        == _round_money(item.unit_price * item.quantity - item.discount + item.tax)
+        for item in items
+    )
     if (
         subtotal != invoice.subtotal
         or discount_total != invoice.discount
         or tax_total != invoice.tax
-        or line_total != invoice.total
+        or expected_invoice_total != invoice.total
+        or not line_totals_match
     ):
         raise PermanentOperationError(
             "POS_INVOICE_TOTAL_MISMATCH",
-            "Persisted invoice totals do not reconcile with invoice line amounts",
+            "Persisted invoice and line totals do not reconcile with sale rounding rules",
         )
     if paid_total != invoice.paid or invoice.paid > invoice.total:
         raise PermanentOperationError(
