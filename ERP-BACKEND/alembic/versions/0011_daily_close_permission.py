@@ -7,7 +7,7 @@ from alembic import op
 from app.db.base import GUID
 
 revision: str = "0011_daily_close_permission"
-down_revision: str | Sequence[str] | None = "0010_inventory_transfer_permission"
+down_revision: str | Sequence[str] | None = "0010_inventory_transfer_perm"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
