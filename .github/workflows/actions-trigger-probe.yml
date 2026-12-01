@@ -1,0 +1,30 @@
+name: ERP03 Actions Trigger and Concurrency Probe
+
+on:
+  push:
+    branches:
+      - feat/devcontainer-codespaces-v1
+  pull_request:
+    paths:
+      - ".github/workflows/**"
+      - "ERP-BACKEND/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: erp03-trigger-probe-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  trigger-and-concurrency:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Confirm workflow graph
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "TRIGGER_AND_CONCURRENCY_OK"
+          echo "$GITHUB_SHA"
