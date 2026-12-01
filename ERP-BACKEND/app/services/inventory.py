@@ -101,9 +101,7 @@ async def transfer_stock(
         raise ValidationError("Transfer unit cost cannot be negative")
 
     balances: dict[UUID, StockBalance | None] = {}
-    for warehouse_id in sorted(
-        (source_warehouse_id, destination_warehouse_id), key=str
-    ):
+    for warehouse_id in sorted((source_warehouse_id, destination_warehouse_id), key=str):
         result = await session.execute(
             select(StockBalance)
             .where(
