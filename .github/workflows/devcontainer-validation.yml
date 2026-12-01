@@ -441,6 +441,10 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt -r dev-requirements.txt
 
+      - name: Apply finance ledger migration
+        working-directory: ERP-BACKEND
+        run: alembic upgrade head
+
       - name: Lint finance journal implementation
         working-directory: ERP-BACKEND
         run: ruff check app/api/transactions.py app/core/transaction_store.py app/api/finance.py app/models/finance.py app/schemas/finance.py app/services/finance.py tests/test_transactions.py tests/test_finance_ledger.py
