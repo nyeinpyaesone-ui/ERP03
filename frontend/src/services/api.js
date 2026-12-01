@@ -65,6 +65,39 @@ export const api = {
     return request(`/sales?${qs}`);
   },
 
+  // POS
+  listPosCatalog: ({ branch_id, warehouse_id, search, barcode }) => {
+    const params = new URLSearchParams({ branch_id, warehouse_id });
+    if (search) params.set('search', search);
+    if (barcode) params.set('barcode', barcode);
+    return request(\`/pos/catalog?\${params.toString()}\`);
+  },
+  checkoutPos: (payload, idempotencyKey) => request('/pos/checkout', {
+    method: 'POST',
+    headers: { 'X-Idempotency-Key': idempotencyKey },
+    body: JSON.stringify(payload),
+  }),
+  getPosReceipt: (invoiceId, branchId) => {
+    const params = new URLSearchParams({ branch_id: branchId });
+    return request(\`/pos/receipts/\${invoiceId}?\${params.toString()}\`);
+  },
+
+  // Finance
+  listFinanceAccounts: () => request('/finance/accounts'),
+  createFinanceAccount: (payload) => request('/finance/accounts', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  }),
+  createFinanceJournal: (payload, idempotencyKey) => request('/finance/journals', {
+    method: 'POST',
+    headers: { 'X-Idempotency-Key': idempotencyKey },
+    body: JSON.stringify(payload),
+  }),
+  getTrialBalance: ({ branch_id, currency = 'MMK' }) => {
+    const params = new URLSearchParams({ branch_id, currency });
+    return request(\`/finance/trial-balance?\${params.toString()}\`);
+  },
+
   // Products
   listProducts: (params) => {
     const qs = new URLSearchParams(params).toString();
