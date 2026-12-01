@@ -65,8 +65,7 @@ async def cashier_catalog(
         select(Product, StockBalance.quantity)
         .outerjoin(
             StockBalance,
-            (StockBalance.product_id == Product.id)
-            & (StockBalance.warehouse_id == warehouse_id),
+            (StockBalance.product_id == Product.id) & (StockBalance.warehouse_id == warehouse_id),
         )
         .where(
             Product.business_id == business_id,
@@ -78,13 +77,9 @@ async def cashier_catalog(
         statement = statement.where(Product.barcode == barcode.strip())
     elif search:
         term = f"%{search.strip()}%"
-        statement = statement.where(
-            Product.name.ilike(term) | Product.sku.ilike(term)
-        )
+        statement = statement.where(Product.name.ilike(term) | Product.sku.ilike(term))
 
-    rows = (
-        await session.execute(statement.order_by(Product.name).limit(100))
-    ).all()
+    rows = (await session.execute(statement.order_by(Product.name).limit(100))).all()
     return [
         POSProductResponse(
             id=product.id,
@@ -121,9 +116,7 @@ async def checkout(
         customer_id=payload.customer_id,
         currency=payload.currency.upper(),
         lines=[SaleLine(**line.model_dump()) for line in payload.lines],
-        payments=[
-            SalePayment(**payment.model_dump()) for payment in payload.payments
-        ],
+        payments=[SalePayment(**payment.model_dump()) for payment in payload.payments],
         idempotency_key=f"{business_id}:{key}",
     )
     return SaleResultResponse(
