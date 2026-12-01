@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../services/api';
 
@@ -22,6 +22,10 @@ export default function POSPage() {
   const [receipt, setReceipt] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (user?.branch_id) setBranchId((current) => current || user.branch_id);
+  }, [user?.branch_id]);
 
   const total = useMemo(
     () => cart.reduce((sum, item) => sum + Number(item.sale_price) * item.quantity, 0),
@@ -77,7 +81,7 @@ export default function POSPage() {
       setError('Select a branch, warehouse and at least one product.');
       return;
     }
-    const paid = Number(paymentAmount || 0);
+    const paid = paymentAmount.trim() === '' ? total : Number(paymentAmount);
     if (!Number.isFinite(paid) || paid < 0 || paid > total) {
       setError('Payment must be zero or a valid amount not greater than the sale total.');
       return;
