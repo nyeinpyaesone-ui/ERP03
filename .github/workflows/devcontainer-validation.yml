@@ -626,6 +626,7 @@ jobs:
     env:
       POSTGRES_PASSWORD: erp03-local-only
       REDIS_PASSWORD: erp03-local-only
+      DEVCONTAINER_USER: root
     steps:
       - name: Checkout repository using the runner's Git client
         env:
