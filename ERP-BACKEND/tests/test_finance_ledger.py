@@ -4,7 +4,6 @@ from decimal import Decimal
 from uuid import uuid4
 
 import pytest
-
 from app.core.errors import NotFoundError, ValidationError
 from app.db.session import SessionFactory
 from app.services.bootstrap import bootstrap_business
