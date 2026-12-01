@@ -1,5 +1,7 @@
 """Create double-entry finance ledger and permission catalog."""
 from collections.abc import Sequence
+from datetime import UTC, datetime
+from uuid import uuid4
 
 from alembic import op
 import sqlalchemy as sa
@@ -34,6 +36,47 @@ def upgrade() -> None:
         sa.UniqueConstraint("business_id", "code", name="uq_finance_accounts_business_code"),
     )
     op.create_index("ix_finance_accounts_business_type", "finance_accounts", ["business_id", "account_type"])
+
+    # Seed existing tenants with the baseline chart used by atomic POS posting.
+    connection = op.get_bind()
+    businesses = connection.execute(sa.text("SELECT id FROM businesses")).fetchall()
+    account_table = sa.table(
+        "finance_accounts",
+        sa.column("id", GUID()),
+        sa.column("business_id", GUID()),
+        sa.column("code", sa.String(32)),
+        sa.column("name", sa.String(160)),
+        sa.column("account_type", sa.String(16)),
+        sa.column("active", sa.Boolean()),
+        sa.column("allow_posting", sa.Boolean()),
+        sa.column("created_at", sa.DateTime(timezone=True)),
+    )
+    defaults = (
+        ("1000", "Cash on hand", "asset"),
+        ("1010", "Payment clearing", "asset"),
+        ("1100", "Accounts receivable", "asset"),
+        ("1300", "Inventory", "asset"),
+        ("2100", "Sales tax payable", "liability"),
+        ("4000", "Sales revenue", "revenue"),
+        ("5000", "Cost of goods sold", "expense"),
+    )
+    for business in businesses:
+        connection.execute(
+            account_table.insert(),
+            [
+                {
+                    "id": uuid4(),
+                    "business_id": business.id,
+                    "code": code,
+                    "name": name,
+                    "account_type": account_type,
+                    "active": True,
+                    "allow_posting": True,
+                    "created_at": datetime.now(UTC),
+                }
+                for code, name, account_type in defaults
+            ],
+        )
     op.create_table(
         "journal_entries",
         sa.Column("id", GUID(), primary_key=True, nullable=False),
