@@ -94,14 +94,26 @@ jobs:
           git -c http.extraheader="AUTHORIZATION: basic $auth_header" fetch --no-tags --depth=1 origin "$GITHUB_REF"
           git checkout --detach FETCH_HEAD
 
-      - name: Select preinstalled Python 3.12
+      - name: Select Python 3.12 from the hosted tool cache
         shell: bash
         run: |
           set -euo pipefail
-          command -v python3.12
-          python3.12 --version
-          python3.12 -m pip --version
-          echo "$(dirname "$(command -v python3.12)")" >> "$GITHUB_PATH"
+          shopt -s nullglob
+          candidates=( "$RUNNER_TOOL_CACHE"/Python/3.12.*/x64/bin )
+          python_bin=""
+          for candidate in "${candidates[@]}"; do
+            if [ -x "$candidate/python" ]; then
+              python_bin="$candidate"
+            fi
+          done
+          if [ -z "$python_bin" ]; then
+            echo "Python 3.12 is not present in RUNNER_TOOL_CACHE=$RUNNER_TOOL_CACHE" >&2
+            find "$RUNNER_TOOL_CACHE/Python" -maxdepth 3 -type f -name python -print 2>/dev/null || true
+            exit 1
+          fi
+          echo "$python_bin" >> "$GITHUB_PATH"
+          "$python_bin/python" --version
+          "$python_bin/python" -m pip --version
 
       - name: Install backend dependencies
         working-directory: ERP-BACKEND
@@ -149,14 +161,26 @@ jobs:
           git -c http.extraheader="AUTHORIZATION: basic $auth_header" fetch --no-tags --depth=1 origin "$GITHUB_REF"
           git checkout --detach FETCH_HEAD
 
-      - name: Select preinstalled Python 3.12
+      - name: Select Python 3.12 from the hosted tool cache
         shell: bash
         run: |
           set -euo pipefail
-          command -v python3.12
-          python3.12 --version
-          python3.12 -m pip --version
-          echo "$(dirname "$(command -v python3.12)")" >> "$GITHUB_PATH"
+          shopt -s nullglob
+          candidates=( "$RUNNER_TOOL_CACHE"/Python/3.12.*/x64/bin )
+          python_bin=""
+          for candidate in "${candidates[@]}"; do
+            if [ -x "$candidate/python" ]; then
+              python_bin="$candidate"
+            fi
+          done
+          if [ -z "$python_bin" ]; then
+            echo "Python 3.12 is not present in RUNNER_TOOL_CACHE=$RUNNER_TOOL_CACHE" >&2
+            find "$RUNNER_TOOL_CACHE/Python" -maxdepth 3 -type f -name python -print 2>/dev/null || true
+            exit 1
+          fi
+          echo "$python_bin" >> "$GITHUB_PATH"
+          "$python_bin/python" --version
+          "$python_bin/python" -m pip --version
 
       - name: Install backend dependencies
         working-directory: ERP-BACKEND
@@ -195,14 +219,26 @@ jobs:
           git -c http.extraheader="AUTHORIZATION: basic $auth_header" fetch --no-tags --depth=1 origin "$GITHUB_REF"
           git checkout --detach FETCH_HEAD
 
-      - name: Select preinstalled Python 3.12
+      - name: Select Python 3.12 from the hosted tool cache
         shell: bash
         run: |
           set -euo pipefail
-          command -v python3.12
-          python3.12 --version
-          python3.12 -m pip --version
-          echo "$(dirname "$(command -v python3.12)")" >> "$GITHUB_PATH"
+          shopt -s nullglob
+          candidates=( "$RUNNER_TOOL_CACHE"/Python/3.12.*/x64/bin )
+          python_bin=""
+          for candidate in "${candidates[@]}"; do
+            if [ -x "$candidate/python" ]; then
+              python_bin="$candidate"
+            fi
+          done
+          if [ -z "$python_bin" ]; then
+            echo "Python 3.12 is not present in RUNNER_TOOL_CACHE=$RUNNER_TOOL_CACHE" >&2
+            find "$RUNNER_TOOL_CACHE/Python" -maxdepth 3 -type f -name python -print 2>/dev/null || true
+            exit 1
+          fi
+          echo "$python_bin" >> "$GITHUB_PATH"
+          "$python_bin/python" --version
+          "$python_bin/python" -m pip --version
 
       - name: Install backend dependencies
         working-directory: ERP-BACKEND
@@ -241,14 +277,26 @@ jobs:
           git -c http.extraheader="AUTHORIZATION: basic $auth_header" fetch --no-tags --depth=1 origin "$GITHUB_REF"
           git checkout --detach FETCH_HEAD
 
-      - name: Select preinstalled Python 3.12
+      - name: Select Python 3.12 from the hosted tool cache
         shell: bash
         run: |
           set -euo pipefail
-          command -v python3.12
-          python3.12 --version
-          python3.12 -m pip --version
-          echo "$(dirname "$(command -v python3.12)")" >> "$GITHUB_PATH"
+          shopt -s nullglob
+          candidates=( "$RUNNER_TOOL_CACHE"/Python/3.12.*/x64/bin )
+          python_bin=""
+          for candidate in "${candidates[@]}"; do
+            if [ -x "$candidate/python" ]; then
+              python_bin="$candidate"
+            fi
+          done
+          if [ -z "$python_bin" ]; then
+            echo "Python 3.12 is not present in RUNNER_TOOL_CACHE=$RUNNER_TOOL_CACHE" >&2
+            find "$RUNNER_TOOL_CACHE/Python" -maxdepth 3 -type f -name python -print 2>/dev/null || true
+            exit 1
+          fi
+          echo "$python_bin" >> "$GITHUB_PATH"
+          "$python_bin/python" --version
+          "$python_bin/python" -m pip --version
 
       - name: Install backend dependencies
         working-directory: ERP-BACKEND
