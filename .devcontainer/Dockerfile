@@ -1,14 +1,19 @@
 # syntax=docker/dockerfile:1
 # Reproducible development image; production images remain managed separately.
 # Official Dev Container Python image supports linux/amd64 and linux/arm64.
-FROM mcr.microsoft.com/devcontainers/python:3.12-bookworm
+FROM mcr.microsoft.com/devcontainers/python:3-3.12-bookworm
 
 ARG DEBIAN_FRONTEND=noninteractive
 
 USER root
 
-# Install the Node 22 LTS toolchain required by the current Vite 8 frontend.
+# Remove a stale inherited Yarn source before apt-get update, then install
+# Node 22 LTS for the current Vite 8 frontend.
 RUN set -eux; \
+    for source in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do \
+      [ -f "$source" ] || continue; \
+      if grep -q 'dl.yarnpkg.com/debian' "$source"; then rm -f "$source"; fi; \
+    done; \
     apt-get update; \
     apt-get install -y --no-install-recommends ca-certificates curl; \
     curl -fsSL https://deb.nodesource.com/setup_22.x | bash -; \
