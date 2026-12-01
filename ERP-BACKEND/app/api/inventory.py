@@ -31,9 +31,7 @@ async def create_inventory_transfer(
 
     warehouse_result = await session.execute(
         select(Warehouse).where(
-            Warehouse.id.in_(
-                [payload.source_warehouse_id, payload.destination_warehouse_id]
-            ),
+            Warehouse.id.in_([payload.source_warehouse_id, payload.destination_warehouse_id]),
             Warehouse.branch_id == payload.branch_id,
             Warehouse.active.is_(True),
         )
