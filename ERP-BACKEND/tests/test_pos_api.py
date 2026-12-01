@@ -1,14 +1,17 @@
 """Integration coverage for cashier-facing POS workflows."""
 
 from decimal import Decimal
+from uuid import UUID
 from uuid import uuid4
 
 import httpx
 import pytest
+from sqlalchemy import func, select
 
 from app.db.session import SessionFactory
 from app.main import app
 from app.models.erp import Product, StockBalance
+from app.models.finance import JournalEntry, JournalLine
 from app.services.bootstrap import bootstrap_business
 
 pytestmark = pytest.mark.integration
@@ -100,6 +103,25 @@ async def test_cashier_catalog_checkout_and_receipt_round_trip():
             },
         )
         assert checkout.status_code == 201, checkout.text
+
+        async with SessionFactory() as session:
+            journal = await session.scalar(
+                select(JournalEntry).where(
+                    JournalEntry.business_id == business.id,
+                    JournalEntry.source_type == "pos_sale",
+                    JournalEntry.source_id == UUID(checkout.json()["invoice_id"]),
+                )
+            )
+            assert journal is not None
+            totals = (
+                await session.execute(
+                    select(
+                        func.sum(JournalLine.debit),
+                        func.sum(JournalLine.credit),
+                    ).where(JournalLine.entry_id == journal.id)
+                )
+            ).one()
+            assert totals[0] == totals[1] == Decimal("70.00")
 
         receipt = await client.get(
             f"/api/v1/pos/receipts/{checkout.json()['invoice_id']}",
