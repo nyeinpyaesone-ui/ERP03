@@ -26,7 +26,7 @@ def business_day_bounds(business_date: date, timezone_name: str) -> tuple[dateti
         datetime.min.time(),
         tzinfo=zone,
     )
-    return start_local.astimezone(UTC), end_local.astimezone(ZoneInfo("UTC"))
+    return start_local.astimezone(UTC), end_local.astimezone(UTC)
 
 
 async def get_daily_sales_summary(
