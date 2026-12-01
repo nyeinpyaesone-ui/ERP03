@@ -1,28 +1,50 @@
 {
-  "name":"ERP03 Full Stack Dev",
-  "dockerComposeFile":"docker-compose.yml",
-  "service":"app",
-  "workspaceFolder":"/workspace",
-  "shutdownAction":"stopCompose",
-  "features":{"ghcr.io/devcontainers/features/docker-in-docker:2":{}},
-  "customizations":{"vscode":{
-    "extensions":["ms-python.python","ms-python.ruff","ms-python.black-formatter","dbaeumer.vscode-eslint","esbenp.prettier-vscode","ms-azuretools.vscode-docker","mtxr.sqltools","mtxr.sqltools-driver-pg"],
-    "settings":{
-      "python.defaultInterpreterPath":"/opt/erp03-venv/bin/python",
-      "editor.formatOnSave":true,
-      "python.testing.pytestEnabled":true,
-      "python.testing.pytestArgs":["ERP-BACKEND/tests"]
+  "name": "ERP03 Codespaces Development",
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "app",
+  "workspaceFolder": "/workspace",
+  "shutdownAction": "stopCompose",
+  "updateRemoteUserUID": true,
+  "forwardPorts": [5173, 8000],
+  "portsAttributes": {
+    "5173": {
+      "label": "ERP03 Frontend (Vite)",
+      "onAutoForward": "notify",
+      "visibility": "private"
+    },
+    "8000": {
+      "label": "ERP03 Backend API",
+      "onAutoForward": "notify",
+      "visibility": "private"
     }
-  }},
-  "forwardPorts":[3000,5173,8000,5432,6379],
-  "portsAttributes":{
-    "3000":{"label":"Frontend (Prod)","onAutoForward":"notify"},
-    "5173":{"label":"Frontend Dev Server","onAutoForward":"notify"},
-    "8000":{"label":"ERP03 API","onAutoForward":"notify"},
-    "5432":{"label":"PostgreSQL","onAutoForward":"silent"},
-    "6379":{"label":"Redis","onAutoForward":"silent"}
   },
-  "postCreateCommand":"bash .devcontainer/post-create.sh",
-  "containerEnv":{"AGENT_ENV":"codespace","VENV_DIR":"/opt/erp03-venv"},
-  "remoteUser":"vscode"
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "containerEnv": {
+    "AGENT_ENV": "codespace",
+    "VENV_DIR": "/opt/erp03-venv",
+    "PYTHONUNBUFFERED": "1"
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "ms-python.ruff",
+        "ms-python.black-formatter",
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "ms-azuretools.vscode-docker",
+        "mtxr.sqltools",
+        "mtxr.sqltools-driver-pg"
+      ],
+      "settings": {
+        "python.defaultInterpreterPath": "/opt/erp03-venv/bin/python",
+        "python.testing.pytestEnabled": true,
+        "python.testing.pytestArgs": ["ERP-BACKEND/tests"],
+        "editor.formatOnSave": true,
+        "files.eol": "\n",
+        "terminal.integrated.defaultProfile.linux": "bash"
+      }
+    }
+  },
+  "remoteUser": "vscode"
 }
