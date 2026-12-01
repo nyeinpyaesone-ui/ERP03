@@ -35,7 +35,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"${POSTGRES_USER}\" -d \"erp03\""]
+      test: ["CMD-SHELL", "pg_isready -U erp03 -d erp03"]
       interval: 5s
       timeout: 5s
       retries: 12
