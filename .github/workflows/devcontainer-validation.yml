@@ -1,0 +1,109 @@
+name: ERP03 Dev Container Validation
+
+on:
+  pull_request:
+    paths:
+      - ".devcontainer/**"
+      - "scripts/agent/**"
+      - "scripts/setup.sh"
+      - "scripts/qualify.sh"
+      - "scripts/doctor.sh"
+      - "ERP-BACKEND/requirements.txt"
+      - "ERP-BACKEND/dev-requirements.txt"
+      - "frontend/package.json"
+      - "frontend/package-lock.json"
+      - ".github/workflows/devcontainer-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devcontainer-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image-build:
+    name: Build development image (amd64 + arm64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Validate Dev Container metadata
+        run: |
+          python -m json.tool .devcontainer/devcontainer.json >/dev/null
+          bash -n .devcontainer/post-create.sh
+          bash -n scripts/agent/bootstrap.sh
+          bash -n scripts/agent/verify.sh
+          bash -n scripts/doctor.sh
+
+      - name: Validate Compose model
+        run: docker compose -f .devcontainer/docker-compose.yml config --quiet
+
+      - name: Verify pinned database image architectures
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker buildx imagetools inspect postgres@sha256:e18480a22d6e48f4d816a6696769b1ec09ac73a824c5649e49c7d8b684913f3d --raw > /tmp/postgres-manifest.json
+          docker buildx imagetools inspect redis@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe --raw > /tmp/redis-manifest.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          required = {"amd64", "arm64"}
+          for name in ("postgres", "redis"):
+              document = json.loads(Path(f"/tmp/{name}-manifest.json").read_text())
+              platforms = {
+                  item.get("platform", {}).get("architecture")
+                  for item in document.get("manifests", [])
+                  if item.get("platform", {}).get("os") == "linux"
+              }
+              missing = required - platforms
+              if missing:
+                  raise SystemExit(f"{name} image missing linux platforms: {sorted(missing)}")
+              print(f"{name}: linux/amd64 + linux/arm64 verified")
+          PY
+
+      - name: Build multi-platform development image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: .devcontainer/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          outputs: type=oci,dest=/tmp/erp03-devcontainer.oci.tar
+
+  runtime-qualification:
+    name: Bootstrap, backend and frontend qualification
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate Compose configuration
+        run: docker compose -f .devcontainer/docker-compose.yml config --quiet
+
+      - name: Start isolated development services
+        run: docker compose -f .devcontainer/docker-compose.yml up -d --build
+
+      - name: Run first-start bootstrap
+        run: docker compose -f .devcontainer/docker-compose.yml exec -T app bash .devcontainer/post-create.sh
+
+      - name: Run backend, migration and frontend qualification
+        run: docker compose -f .devcontainer/docker-compose.yml exec -T app bash scripts/agent/verify.sh
+
+      - name: Capture service diagnostics on failure
+        if: failure()
+        run: docker compose -f .devcontainer/docker-compose.yml ps && docker compose -f .devcontainer/docker-compose.yml logs --no-color
+
+      - name: Stop and remove ephemeral CI services
+        if: always()
+        run: docker compose -f .devcontainer/docker-compose.yml down --volumes --remove-orphans
