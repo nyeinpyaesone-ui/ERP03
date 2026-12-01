@@ -72,11 +72,21 @@ async def get_daily_sales_summary(
         for method, amount, currency in payment_result.all()
     ]
 
+    totals_by_currency: dict[str, Decimal] = {}
+    for item in collections:
+        currency = item["currency"]
+        totals_by_currency[currency] = totals_by_currency.get(currency, Decimal("0")) + Decimal(
+            item["amount"]
+        )
+
     return {
         "invoice_count": int(invoice_count),
         "gross_sales": str(gross_sales),
         "paid_on_invoices": str(paid_on_invoices),
         "invoice_balance": str(Decimal(str(gross_sales)) - Decimal(str(paid_on_invoices))),
         "collections": collections,
-        "collection_total": str(sum((Decimal(item["amount"]) for item in collections), Decimal("0"))),
+        "collection_totals_by_currency": [
+            {"currency": currency, "amount": str(amount)}
+            for currency, amount in sorted(totals_by_currency.items())
+        ],
     }
