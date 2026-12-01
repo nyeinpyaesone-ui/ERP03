@@ -14,8 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import ConflictError, PaymentError, SaleValidationError
 from app.models.erp import Customer, Invoice, InvoiceItem, Payment, Product, Warehouse
 from app.models.identity import Branch
-from app.services.inventory import adjust_stock
 from app.services.finance import post_pos_sale_journal
+from app.services.inventory import adjust_stock
 
 
 async def _find_idempotent_invoice(
