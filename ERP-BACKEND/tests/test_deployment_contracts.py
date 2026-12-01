@@ -5,7 +5,7 @@ from pathlib import Path
 
 def test_compose_stateful_images_are_pinned_to_verified_multi_platform_digests() -> None:
     repository_root = Path(__file__).resolve().parents[2]
-    compose = (repository_root / "docker-compose.yml").read_text(encoding="utf-8")
+    compose = (repository_root / ".devcontainer" / "docker-compose.yml").read_text(encoding="utf-8")
 
     assert (
         "image: postgres:15.20-alpine3.24@sha256:"

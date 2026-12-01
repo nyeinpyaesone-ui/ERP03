@@ -12,6 +12,7 @@ from app.core.errors import BootstrapConflictError, ValidationError
 from app.core.security import hash_password
 from app.models.erp import Warehouse
 from app.models.identity import Branch, Business, User
+from app.services.finance import ensure_default_chart_of_accounts
 from app.services.rbac import assign_role, ensure_default_roles
 
 
@@ -114,6 +115,8 @@ async def bootstrap_business(
     )
     session.add(user)
     await session.flush()
+
+    await ensure_default_chart_of_accounts(session, business_id=business.id)
 
     roles = await ensure_default_roles(session, business_id=business.id)
     owner_role = next(role for role in roles if role.name == "Owner")

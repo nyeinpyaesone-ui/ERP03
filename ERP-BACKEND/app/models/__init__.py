@@ -12,11 +12,15 @@ from app.models.erp import (
     Supplier,
     Warehouse,
 )
+from app.models.finance import FinanceAccount, JournalEntry, JournalLine
 from app.models.identity import Branch, Business, Permission, Role, User
 from app.models.operations import Operation
 
 __all__ = [
     "AuditLog",
+    "FinanceAccount",
+    "JournalEntry",
+    "JournalLine",
     "Business",
     "Branch",
     "Permission",

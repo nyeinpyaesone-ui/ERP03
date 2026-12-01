@@ -1,0 +1,666 @@
+name: ERP03 Dev Container Validation
+
+on:
+  push:
+    branches:
+      - feat/devcontainer-codespaces-v1
+    paths:
+      - ".devcontainer/**"
+      - "scripts/agent/**"
+      - "scripts/setup.sh"
+      - "scripts/qualify.sh"
+      - "scripts/doctor.sh"
+      - "ERP-BACKEND/requirements.txt"
+      - "ERP-BACKEND/dev-requirements.txt"
+      - "ERP-BACKEND/app/services/inventory.py"
+      - "ERP-BACKEND/tests/test_inventory_service.py"
+      - "ERP-BACKEND/app/api/inventory.py"
+      - "ERP-BACKEND/app/schemas/inventory.py"
+      - "ERP-BACKEND/tests/test_inventory_api.py"
+      - "ERP-BACKEND/alembic/versions/0010_inventory_transfer_permission.py"
+      - "ERP-BACKEND/app/api/purchasing.py"
+      - "ERP-BACKEND/app/services/receiving.py"
+      - "ERP-BACKEND/tests/test_purchasing_api.py"
+      - "ERP-BACKEND/tests/test_receiving_service.py"
+      - "ERP-BACKEND/app/services/daily_close.py"
+      - "ERP-BACKEND/app/api/daily_close.py"
+      - "ERP-BACKEND/app/schemas/daily_close.py"
+      - "ERP-BACKEND/tests/test_daily_close.py"
+      - "ERP-BACKEND/app/api/finance.py"
+      - "ERP-BACKEND/app/api/pos.py"
+      - "ERP-BACKEND/app/models/finance.py"
+      - "ERP-BACKEND/app/schemas/finance.py"
+      - "ERP-BACKEND/app/schemas/pos.py"
+      - "ERP-BACKEND/app/services/finance.py"
+      - "ERP-BACKEND/alembic/versions/0012_finance_ledger.py"
+      - "ERP-BACKEND/tests/test_finance_ledger.py"
+      - "ERP-BACKEND/tests/test_pos_api.py"
+      - "ERP-BACKEND/app/api/transactions.py"
+      - "ERP-BACKEND/app/core/transaction_store.py"
+      - "ERP-BACKEND/tests/test_transactions.py"
+      - "ERP-BACKEND/app/api/sales.py"
+      - "ERP-BACKEND/app/services/sales.py"
+      - "ERP-BACKEND/app/schemas/sales.py"
+      - "ERP-BACKEND/tests/test_sales_service.py"
+      - "ERP-BACKEND/tests/test_invoice_numbering.py"
+      - "ERP-BACKEND/alembic/versions/0004_sales_permission.py"
+      - "ERP-BACKEND/alembic/versions/0004_invoice_idempotency.py"
+      - "ERP-BACKEND/alembic/versions/0006_invoice_fingerprint.py"
+      - "ERP-BACKEND/alembic/versions/0009_invoice_numbering_index.py"
+      - "ERP-BACKEND/tests/test_deployment_contracts.py"
+      - "ERP-BACKEND/alembic/versions/0011_daily_close_permission.py"
+      - "frontend/src/**"
+      - "frontend/package.json"
+      - "frontend/package-lock.json"
+      - ".github/workflows/devcontainer-validation.yml"
+  pull_request:
+    paths:
+      - ".devcontainer/**"
+      - "scripts/agent/**"
+      - "scripts/setup.sh"
+      - "scripts/qualify.sh"
+      - "scripts/doctor.sh"
+      - "ERP-BACKEND/requirements.txt"
+      - "ERP-BACKEND/dev-requirements.txt"
+      - "ERP-BACKEND/app/services/inventory.py"
+      - "ERP-BACKEND/tests/test_inventory_service.py"
+      - "ERP-BACKEND/app/api/inventory.py"
+      - "ERP-BACKEND/app/schemas/inventory.py"
+      - "ERP-BACKEND/tests/test_inventory_api.py"
+      - "ERP-BACKEND/alembic/versions/0010_inventory_transfer_permission.py"
+      - "ERP-BACKEND/app/api/purchasing.py"
+      - "ERP-BACKEND/app/services/receiving.py"
+      - "ERP-BACKEND/tests/test_purchasing_api.py"
+      - "ERP-BACKEND/tests/test_receiving_service.py"
+      - "ERP-BACKEND/app/services/daily_close.py"
+      - "ERP-BACKEND/app/api/daily_close.py"
+      - "ERP-BACKEND/app/schemas/daily_close.py"
+      - "ERP-BACKEND/tests/test_daily_close.py"
+      - "ERP-BACKEND/app/api/transactions.py"
+      - "ERP-BACKEND/app/core/transaction_store.py"
+      - "ERP-BACKEND/tests/test_transactions.py"
+      - "ERP-BACKEND/app/api/sales.py"
+      - "ERP-BACKEND/app/services/sales.py"
+      - "ERP-BACKEND/app/schemas/sales.py"
+      - "ERP-BACKEND/tests/test_sales_service.py"
+      - "ERP-BACKEND/tests/test_invoice_numbering.py"
+      - "ERP-BACKEND/alembic/versions/0004_sales_permission.py"
+      - "ERP-BACKEND/alembic/versions/0004_invoice_idempotency.py"
+      - "ERP-BACKEND/alembic/versions/0006_invoice_fingerprint.py"
+      - "ERP-BACKEND/alembic/versions/0009_invoice_numbering_index.py"
+      - "ERP-BACKEND/tests/test_deployment_contracts.py"
+      - "ERP-BACKEND/alembic/versions/0011_daily_close_permission.py"
+      - "frontend/src/**"
+      - "frontend/package.json"
+      - "frontend/package-lock.json"
+      - ".github/workflows/devcontainer-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devcontainer-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  workflow-contract:
+    name: Workflow and Dev Container contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository using the runner's Git client
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth_header="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          git -c http.extraheader="AUTHORIZATION: basic $auth_header" fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
+
+      - name: Validate metadata and shell scripts
+        run: |
+          python -m json.tool .devcontainer/devcontainer.json >/dev/null
+          bash -n .devcontainer/post-create.sh
+          bash -n scripts/agent/bootstrap.sh
+          bash -n scripts/agent/verify.sh
+          bash -n scripts/agent/env.sh
+          bash -n scripts/doctor.sh
+          bash -n scripts/qualify.sh
+          bash -n scripts/setup.sh
+
+      - name: Validate isolated Compose model
+        run: docker compose -f .devcontainer/docker-compose.yml config --quiet
+
+  backend-qualification:
+    name: Backend quality, migrations and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ENVIRONMENT: development
+      SECRET_KEY: qualification-secret-key-with-at-least-32-bytes
+      DATABASE_URL: sqlite+aiosqlite:////tmp/erp03-backend-ci.sqlite3
+      DATABASE_PATH: /tmp/erp03-backend-ci.sqlite3
+      CORS_ORIGINS: http://localhost:3000,http://localhost:5173
+    steps:
+      - name: Checkout repository using the runner's Git client
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth_header="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          git -c http.extraheader="AUTHORIZATION: basic $auth_header" fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
+
+      - name: Select Python 3.12 from the hosted tool cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          candidates=( "$RUNNER_TOOL_CACHE"/Python/3.12.*/x64/bin )
+          python_bin=""
+          for candidate in "${candidates[@]}"; do
+            if [ -x "$candidate/python" ]; then
+              python_bin="$candidate"
+            fi
+          done
+          if [ -z "$python_bin" ]; then
+            echo "Python 3.12 is not present in RUNNER_TOOL_CACHE=$RUNNER_TOOL_CACHE" >&2
+            find "$RUNNER_TOOL_CACHE/Python" -maxdepth 3 -type f -name python -print 2>/dev/null || true
+            exit 1
+          fi
+          echo "$python_bin" >> "$GITHUB_PATH"
+          "$python_bin/python" --version
+          "$python_bin/python" -m pip --version
+
+      - name: Install backend dependencies
+        working-directory: ERP-BACKEND
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r dev-requirements.txt
+
+      - name: Ruff lint and format
+        working-directory: ERP-BACKEND
+        run: |
+          ruff check app tests alembic
+          ruff format --check app tests alembic
+
+      - name: Compile backend
+        working-directory: ERP-BACKEND
+        run: python -m compileall -q app alembic
+
+      - name: Apply migrations to isolated SQLite database
+        working-directory: ERP-BACKEND
+        run: alembic upgrade head
+
+      - name: Run backend test suite
+        working-directory: ERP-BACKEND
+        run: pytest -q
+
+  inventory-transfer-qualification:
+    name: Inventory transfer API and service regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ENVIRONMENT: development
+      SECRET_KEY: qualification-secret-key-with-at-least-32-bytes
+      DATABASE_URL: sqlite+aiosqlite:////tmp/erp03-inventory-ci.sqlite3
+      DATABASE_PATH: /tmp/erp03-inventory-ci.sqlite3
+    steps:
+      - name: Checkout repository using the runner's Git client
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth_header="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          git -c http.extraheader="AUTHORIZATION: basic $auth_header" fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
+
+      - name: Select Python 3.12 from the hosted tool cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          candidates=( "$RUNNER_TOOL_CACHE"/Python/3.12.*/x64/bin )
+          python_bin=""
+          for candidate in "${candidates[@]}"; do
+            if [ -x "$candidate/python" ]; then
+              python_bin="$candidate"
+            fi
+          done
+          if [ -z "$python_bin" ]; then
+            echo "Python 3.12 is not present in RUNNER_TOOL_CACHE=$RUNNER_TOOL_CACHE" >&2
+            find "$RUNNER_TOOL_CACHE/Python" -maxdepth 3 -type f -name python -print 2>/dev/null || true
+            exit 1
+          fi
+          echo "$python_bin" >> "$GITHUB_PATH"
+          "$python_bin/python" --version
+          "$python_bin/python" -m pip --version
+
+      - name: Install backend dependencies
+        working-directory: ERP-BACKEND
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r dev-requirements.txt
+
+      - name: Lint inventory implementation and tests
+        working-directory: ERP-BACKEND
+        run: ruff check app/api/inventory.py app/schemas/inventory.py app/services/inventory.py tests/test_inventory_api.py tests/test_inventory_service.py
+
+      - name: Run inventory transfer regression tests
+        working-directory: ERP-BACKEND
+        run: |
+          pytest -q -o addopts= \
+            --cov=app.api.inventory \
+            --cov=app.services.inventory \
+            --cov-report=term-missing \
+            --cov-fail-under=50 \
+            tests/test_inventory_api.py tests/test_inventory_service.py
+
+
+  purchasing-receiving-qualification:
+    name: Purchasing receipt API and stock-cost regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ENVIRONMENT: development
+      SECRET_KEY: qualification-secret-key-with-at-least-32-bytes
+      DATABASE_URL: sqlite+aiosqlite:////tmp/erp03-purchasing-ci.sqlite3
+      DATABASE_PATH: /tmp/erp03-purchasing-ci.sqlite3
+    steps:
+      - name: Checkout repository using the runner's Git client
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth_header="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          git -c http.extraheader="AUTHORIZATION: basic $auth_header" fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
+
+      - name: Select Python 3.12 from the hosted tool cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          candidates=( "$RUNNER_TOOL_CACHE"/Python/3.12.*/x64/bin )
+          python_bin=""
+          for candidate in "${candidates[@]}"; do
+            if [ -x "$candidate/python" ]; then
+              python_bin="$candidate"
+            fi
+          done
+          if [ -z "$python_bin" ]; then
+            echo "Python 3.12 is not present in RUNNER_TOOL_CACHE=$RUNNER_TOOL_CACHE" >&2
+            find "$RUNNER_TOOL_CACHE/Python" -maxdepth 3 -type f -name python -print 2>/dev/null || true
+            exit 1
+          fi
+          echo "$python_bin" >> "$GITHUB_PATH"
+          "$python_bin/python" --version
+          "$python_bin/python" -m pip --version
+
+      - name: Install backend dependencies
+        working-directory: ERP-BACKEND
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r dev-requirements.txt
+
+      - name: Lint purchasing and receiving implementation
+        working-directory: ERP-BACKEND
+        run: ruff check app/api/purchasing.py app/services/receiving.py tests/test_purchasing_api.py tests/test_receiving_service.py
+
+      - name: Run purchasing receipt regression tests
+        working-directory: ERP-BACKEND
+        run: |
+          pytest -q -o addopts= \
+            --cov=app.api.purchasing \
+            --cov=app.services.receiving \
+            --cov-report=term-missing \
+            --cov-fail-under=50 \
+            tests/test_purchasing_api.py tests/test_receiving_service.py
+
+
+  daily-close-qualification:
+    name: Daily sales reconciliation and timezone regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ENVIRONMENT: development
+      SECRET_KEY: qualification-secret-key-with-at-least-32-bytes
+      DATABASE_URL: sqlite+aiosqlite:////tmp/erp03-daily-close-ci.sqlite3
+      DATABASE_PATH: /tmp/erp03-daily-close-ci.sqlite3
+    steps:
+      - name: Checkout repository using the runner's Git client
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth_header="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          git -c http.extraheader="AUTHORIZATION: basic $auth_header" fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
+
+      - name: Select Python 3.12 from the hosted tool cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          candidates=( "$RUNNER_TOOL_CACHE"/Python/3.12.*/x64/bin )
+          python_bin=""
+          for candidate in "${candidates[@]}"; do
+            if [ -x "$candidate/python" ]; then
+              python_bin="$candidate"
+            fi
+          done
+          if [ -z "$python_bin" ]; then
+            echo "Python 3.12 is not present in RUNNER_TOOL_CACHE=$RUNNER_TOOL_CACHE" >&2
+            find "$RUNNER_TOOL_CACHE/Python" -maxdepth 3 -type f -name python -print 2>/dev/null || true
+            exit 1
+          fi
+          echo "$python_bin" >> "$GITHUB_PATH"
+          "$python_bin/python" --version
+          "$python_bin/python" -m pip --version
+
+      - name: Install backend dependencies
+        working-directory: ERP-BACKEND
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r dev-requirements.txt
+
+      - name: Lint daily close implementation
+        working-directory: ERP-BACKEND
+        run: ruff check app/api/daily_close.py app/schemas/daily_close.py app/services/daily_close.py tests/test_daily_close.py alembic/versions/0011_daily_close_permission.py
+
+      - name: Run daily close scope and timezone tests
+        working-directory: ERP-BACKEND
+        run: |
+          pytest -q -o addopts= \
+            --cov=app.api.daily_close \
+            --cov=app.services.daily_close \
+            --cov-report=term-missing \
+            --cov-fail-under=50 \
+            tests/test_daily_close.py
+
+      - name: Verify migration chain
+        working-directory: ERP-BACKEND
+        run: alembic upgrade head
+
+  finance-qualification:
+    name: Finance transaction journal and idempotency
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ENVIRONMENT: development
+      SECRET_KEY: qualification-secret-key-with-at-least-32-bytes
+      DATABASE_URL: sqlite+aiosqlite:////tmp/erp03-finance-ci.sqlite3
+      DATABASE_PATH: /tmp/erp03-finance-ci.sqlite3
+    steps:
+      - name: Checkout repository using the runner's Git client
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth_header="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          git -c http.extraheader="AUTHORIZATION: basic $auth_header" fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
+
+      - name: Select Python 3.12 from the hosted tool cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          candidates=( "$RUNNER_TOOL_CACHE"/Python/3.12.*/x64/bin )
+          python_bin=""
+          for candidate in "${candidates[@]}"; do
+            if [ -x "$candidate/python" ]; then python_bin="$candidate"; fi
+          done
+          if [ -z "$python_bin" ]; then
+            echo "Python 3.12 is not present in RUNNER_TOOL_CACHE=$RUNNER_TOOL_CACHE" >&2
+            exit 1
+          fi
+          echo "$python_bin" >> "$GITHUB_PATH"
+          "$python_bin/python" --version
+
+      - name: Install backend dependencies
+        working-directory: ERP-BACKEND
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r dev-requirements.txt
+
+      - name: Apply finance ledger migration
+        working-directory: ERP-BACKEND
+        run: alembic upgrade head
+
+      - name: Lint finance journal implementation
+        working-directory: ERP-BACKEND
+        run: ruff check app/api/transactions.py app/core/transaction_store.py app/api/finance.py app/models/finance.py app/schemas/finance.py app/services/finance.py tests/test_transactions.py tests/test_finance_ledger.py
+
+      - name: Run finance journal, tenant isolation and idempotency tests
+        working-directory: ERP-BACKEND
+        run: pytest -q -o addopts= tests/test_transactions.py tests/test_finance_ledger.py
+
+  pos-qualification:
+    name: POS sales, payments and invoice integrity
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ENVIRONMENT: development
+      SECRET_KEY: qualification-secret-key-with-at-least-32-bytes
+      DATABASE_URL: sqlite+aiosqlite:////tmp/erp03-pos-ci.sqlite3
+      DATABASE_PATH: /tmp/erp03-pos-ci.sqlite3
+    steps:
+      - name: Checkout repository using the runner's Git client
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth_header="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          git -c http.extraheader="AUTHORIZATION: basic $auth_header" fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
+
+      - name: Select Python 3.12 from the hosted tool cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          candidates=( "$RUNNER_TOOL_CACHE"/Python/3.12.*/x64/bin )
+          python_bin=""
+          for candidate in "${candidates[@]}"; do
+            if [ -x "$candidate/python" ]; then python_bin="$candidate"; fi
+          done
+          if [ -z "$python_bin" ]; then
+            echo "Python 3.12 is not present in RUNNER_TOOL_CACHE=$RUNNER_TOOL_CACHE" >&2
+            exit 1
+          fi
+          echo "$python_bin" >> "$GITHUB_PATH"
+          "$python_bin/python" --version
+
+      - name: Install backend dependencies
+        working-directory: ERP-BACKEND
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r dev-requirements.txt
+
+      - name: Lint POS sales and payment implementation
+        working-directory: ERP-BACKEND
+        run: ruff check app/api/sales.py app/services/sales.py app/schemas/sales.py app/api/pos.py app/schemas/pos.py tests/test_sales_service.py tests/test_invoice_numbering.py tests/test_pos_api.py
+
+      - name: Run POS sale, payment and invoice regression tests
+        working-directory: ERP-BACKEND
+        run: |
+          alembic upgrade head
+          pytest -q -o addopts= tests/test_sales_service.py tests/test_invoice_numbering.py tests/test_pos_api.py
+
+  frontend-qualification:
+    name: Frontend lint, tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository using the runner's Git client
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth_header="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          git -c http.extraheader="AUTHORIZATION: basic $auth_header" fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
+
+      - name: Select preinstalled Node.js 22
+        shell: bash
+        run: |
+          set -euo pipefail
+          found=""
+          for candidate in "$RUNNER_TOOL_CACHE"/node/22.*/x64/bin; do
+            if [ -x "$candidate/node" ]; then found="$candidate"; fi
+          done
+          if [ -z "$found" ]; then
+            echo "Node.js 22 is not present in the hosted runner tool cache." >&2
+            exit 1
+          fi
+          echo "$found" >> "$GITHUB_PATH"
+          "$found/node" --version
+          "$found/npm" --version
+
+      - name: Install locked frontend dependencies
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund --include=optional
+
+      - name: ESLint
+        working-directory: frontend
+        run: npm run lint
+
+      - name: Frontend unit tests
+        working-directory: frontend
+        run: npm test
+
+      - name: Production frontend build
+        working-directory: frontend
+        run: npm run build
+
+  devcontainer-image:
+    name: Database manifests and multi-platform image build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository using the runner's Git client
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth_header="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          git -c http.extraheader="AUTHORIZATION: basic $auth_header" fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
+
+      - name: Initialize QEMU and Docker Buildx without external Actions
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --privileged --rm tonistiigi/binfmt --install amd64,arm64
+          docker buildx create --name erp03-builder --driver docker-container --use
+          docker buildx inspect --bootstrap
+
+      - name: Verify pinned PostgreSQL and Redis platforms
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker buildx imagetools inspect postgres@sha256:e18480a22d6e48f4d816a6696769b1ec09ac73a824c5649e49c7d8b684913f3d --raw > /tmp/postgres-manifest.json
+          docker buildx imagetools inspect redis@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe --raw > /tmp/redis-manifest.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          required = {"amd64", "arm64"}
+          for name in ("postgres", "redis"):
+              document = json.loads(Path(f"/tmp/{name}-manifest.json").read_text())
+              platforms = {
+                  item.get("platform", {}).get("architecture")
+                  for item in document.get("manifests", [])
+                  if item.get("platform", {}).get("os") == "linux"
+              }
+              missing = required - platforms
+              if missing:
+                  raise SystemExit(f"{name} image missing linux platforms: {sorted(missing)}")
+              print(f"{name}: linux/amd64 and linux/arm64 verified")
+          PY
+
+      - name: Build Dev Container for amd64 and arm64
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker buildx build \
+            --builder erp03-builder \
+            --platform linux/amd64,linux/arm64 \
+            --file .devcontainer/Dockerfile \
+            --output type=oci,dest=/tmp/erp03-devcontainer-multiarch.oci \
+            .
+
+  compose-integration:
+    name: Compose startup and end-to-end qualification
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      POSTGRES_PASSWORD: erp03-local-only
+      REDIS_PASSWORD: erp03-local-only
+      DEVCONTAINER_USER: root
+    steps:
+      - name: Checkout repository using the runner's Git client
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth_header="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          git -c http.extraheader="AUTHORIZATION: basic $auth_header" fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
+
+      - name: Validate Compose model
+        run: docker compose -f .devcontainer/docker-compose.yml config --quiet
+
+      - name: Start isolated app, PostgreSQL and Redis
+        run: docker compose -f .devcontainer/docker-compose.yml up -d --build
+
+      - name: Run Codespaces first-start bootstrap
+        run: docker compose -f .devcontainer/docker-compose.yml exec -T app bash .devcontainer/post-create.sh
+
+      - name: Run backend, migration and frontend build qualification
+        run: docker compose -f .devcontainer/docker-compose.yml exec -T app bash scripts/agent/verify.sh
+
+      - name: Run frontend lint and unit tests
+        run: docker compose -f .devcontainer/docker-compose.yml exec -T app bash -lc 'cd frontend && npm run lint && npm test'
+
+      - name: Capture service diagnostics on failure
+        if: failure()
+        run: |
+          docker compose -f .devcontainer/docker-compose.yml ps
+          docker compose -f .devcontainer/docker-compose.yml logs --no-color
+
+      - name: Remove isolated CI services and volumes
+        if: always()
+        run: docker compose -f .devcontainer/docker-compose.yml down --volumes --remove-orphans

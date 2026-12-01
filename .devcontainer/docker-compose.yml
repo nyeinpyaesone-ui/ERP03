@@ -1,0 +1,75 @@
+# Codespaces-only development services.
+# This file deliberately does not define or restore production deployment services.
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: .devcontainer/Dockerfile
+    init: true
+    user: "${DEVCONTAINER_USER:-vscode}"
+    command: ["sleep", "infinity"]
+    working_dir: /workspace
+    volumes:
+      - ..:/workspace:cached
+    environment:
+      AGENT_ENV: codespace
+      AGENT_EVIDENCE_DIR: /tmp/erp03-agent-evidence
+      VENV_DIR: /opt/erp03-venv
+      ENVIRONMENT: development
+      DATABASE_URL: postgresql+asyncpg://erp03:${POSTGRES_PASSWORD:-erp03-local-only}@postgres:5432/erp03
+      REDIS_URL: redis://:${REDIS_PASSWORD:-erp03-local-only}@redis:6379/0
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-erp03-local-only}
+      PYTHONUNBUFFERED: "1"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - erp03-dev
+
+  postgres:
+    image: postgres:15.20-alpine3.24@sha256:e18480a22d6e48f4d816a6696769b1ec09ac73a824c5649e49c7d8b684913f3d
+    environment:
+      POSTGRES_DB: erp03
+      POSTGRES_USER: erp03
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-erp03-local-only}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U erp03 -d erp03"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - erp03-dev
+
+  redis:
+    image: redis:7.4.12-alpine3.22@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-erp03-local-only}
+    command:
+      - sh
+      - -c
+      - exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    restart: unless-stopped
+    networks:
+      - erp03-dev
+
+networks:
+  erp03-dev:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
