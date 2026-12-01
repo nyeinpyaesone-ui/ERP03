@@ -3,7 +3,7 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import DateTime, ForeignKey, Index, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Numeric, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import GUID, Base, utcnow, uuid_pk
@@ -53,6 +53,7 @@ class JournalLine(Base):
     __tablename__ = "journal_lines"
     __table_args__ = (
         UniqueConstraint("entry_id", "line_no", name="uq_journal_lines_entry_line"),
+        CheckConstraint("(debit > 0 AND credit = 0) OR (credit > 0 AND debit = 0)", name="journal_line_one_sided"),
         Index("ix_journal_lines_account", "account_id", "entry_id"),
     )
     id: Mapped[UUID] = uuid_pk()
