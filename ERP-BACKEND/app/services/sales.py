@@ -15,6 +15,7 @@ from app.core.errors import ConflictError, PaymentError, SaleValidationError
 from app.models.erp import Customer, Invoice, InvoiceItem, Payment, Product, Warehouse
 from app.models.identity import Branch
 from app.services.inventory import adjust_stock
+from app.services.finance import post_pos_sale_journal
 
 
 async def _find_idempotent_invoice(
@@ -328,7 +329,9 @@ async def create_pos_sale(
             raise ConflictError("Invoice number already exists for this branch") from exc
 
         prepared.sort(key=lambda item: str(item[0].product_id))
+        cost_of_goods_sold = Decimal("0")
         for line, price, line_total in prepared:
+            cost_of_goods_sold += products[line.product_id].cost_price * line.quantity
             session.add(
                 InvoiceItem(
                     invoice_id=invoice.id,
@@ -369,6 +372,15 @@ async def create_pos_sale(
                     )
                 )
                 await session.flush()
+
+        await post_pos_sale_journal(
+            session,
+            business_id=business_id,
+            branch_id=branch_id,
+            invoice=invoice,
+            payments=payments,
+            cost_of_goods_sold=cost_of_goods_sold,
+        )
 
         return SaleResult(
             invoice_id=invoice.id,
