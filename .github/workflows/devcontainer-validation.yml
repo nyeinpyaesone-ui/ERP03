@@ -4,6 +4,31 @@ on:
   push:
     branches:
       - feat/devcontainer-codespaces-v1
+    paths:
+      - ".devcontainer/**"
+      - "scripts/agent/**"
+      - "scripts/setup.sh"
+      - "scripts/qualify.sh"
+      - "scripts/doctor.sh"
+      - "ERP-BACKEND/requirements.txt"
+      - "ERP-BACKEND/dev-requirements.txt"
+      - "ERP-BACKEND/app/services/inventory.py"
+      - "ERP-BACKEND/tests/test_inventory_service.py"
+      - "ERP-BACKEND/app/api/inventory.py"
+      - "ERP-BACKEND/app/schemas/inventory.py"
+      - "ERP-BACKEND/tests/test_inventory_api.py"
+      - "ERP-BACKEND/alembic/versions/0010_inventory_transfer_permission.py"
+      - "ERP-BACKEND/app/api/purchasing.py"
+      - "ERP-BACKEND/app/services/receiving.py"
+      - "ERP-BACKEND/tests/test_purchasing_api.py"
+      - "ERP-BACKEND/app/services/daily_close.py"
+      - "ERP-BACKEND/app/api/daily_close.py"
+      - "ERP-BACKEND/app/schemas/daily_close.py"
+      - "ERP-BACKEND/tests/test_daily_close.py"
+      - "ERP-BACKEND/alembic/versions/0011_daily_close_permission.py"
+      - "frontend/package.json"
+      - "frontend/package-lock.json"
+      - ".github/workflows/devcontainer-validation.yml"
   pull_request:
     paths:
       - ".devcontainer/**"
