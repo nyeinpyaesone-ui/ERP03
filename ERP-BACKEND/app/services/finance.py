@@ -141,24 +141,44 @@ async def get_journal(session: AsyncSession, *, business_id: UUID, branch_id: UU
 
 async def trial_balance(session: AsyncSession, *, business_id: UUID, branch_id: UUID,
                         currency: str) -> list[dict]:
+    ledger_totals = (
+        select(
+            JournalLine.account_id.label("account_id"),
+            func.sum(JournalLine.debit).label("debit"),
+            func.sum(JournalLine.credit).label("credit"),
+        )
+        .join(JournalEntry, JournalEntry.id == JournalLine.entry_id)
+        .where(
+            JournalEntry.business_id == business_id,
+            JournalEntry.branch_id == branch_id,
+            JournalEntry.currency == currency.upper(),
+            JournalEntry.status == "posted",
+        )
+        .group_by(JournalLine.account_id)
+        .subquery()
+    )
     rows = (await session.execute(
-        select(FinanceAccount, func.coalesce(func.sum(JournalLine.debit), 0),
-               func.coalesce(func.sum(JournalLine.credit), 0))
-        .outerjoin(JournalLine, JournalLine.account_id == FinanceAccount.id)
-        .outerjoin(JournalEntry, JournalEntry.id == JournalLine.entry_id)
+        select(
+            FinanceAccount,
+            func.coalesce(ledger_totals.c.debit, 0),
+            func.coalesce(ledger_totals.c.credit, 0),
+        )
+        .outerjoin(ledger_totals, ledger_totals.c.account_id == FinanceAccount.id)
         .where(FinanceAccount.business_id == business_id, FinanceAccount.active.is_(True))
-        .where((JournalEntry.id.is_(None)) | (
-            (JournalEntry.business_id == business_id) & (JournalEntry.branch_id == branch_id)
-            & (JournalEntry.currency == currency.upper()) & (JournalEntry.status == "posted")
-        ))
-        .group_by(FinanceAccount.id).order_by(FinanceAccount.code)
+        .order_by(FinanceAccount.code)
     )).all()
     result = []
     for account, debit, credit in rows:
         debit, credit = Decimal(str(debit)), Decimal(str(credit))
         net = debit - credit
-        result.append({"account_id": account.id, "code": account.code, "name": account.name,
-                       "account_type": account.account_type, "debit": f"{debit:.2f}",
-                       "credit": f"{credit:.2f}", "net_debit": f"{max(net, Decimal('0')):.2f}",
-                       "net_credit": f"{max(-net, Decimal('0')):.2f}"})
+        result.append({
+            "account_id": account.id,
+            "code": account.code,
+            "name": account.name,
+            "account_type": account.account_type,
+            "debit": f"{debit:.2f}",
+            "credit": f"{credit:.2f}",
+            "net_debit": f"{max(net, Decimal('0')):.2f}",
+            "net_credit": f"{max(-net, Decimal('0')):.2f}",
+        })
     return result
