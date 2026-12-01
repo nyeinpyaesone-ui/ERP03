@@ -97,8 +97,11 @@ jobs:
       - name: Run first-start bootstrap
         run: docker compose -f .devcontainer/docker-compose.yml exec -T app bash .devcontainer/post-create.sh
 
-      - name: Run backend, migration and frontend qualification
+      - name: Run backend, migration and frontend build qualification
         run: docker compose -f .devcontainer/docker-compose.yml exec -T app bash scripts/agent/verify.sh
+
+      - name: Run frontend lint and unit tests
+        run: docker compose -f .devcontainer/docker-compose.yml exec -T app bash -lc 'cd frontend && npm run lint && npm test'
 
       - name: Capture service diagnostics on failure
         if: failure()
