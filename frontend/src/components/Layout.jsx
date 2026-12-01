@@ -7,7 +7,8 @@ export default function Layout() {
 
   const navItems = [
     { name: 'Dashboard', href: '/', icon: 'layout-dashboard' },
-    { name: 'POS Sales', href: '/sales', icon: 'shopping-cart' },
+    { name: 'POS', href: '/pos', icon: 'shopping-cart' },
+    { name: 'Finance', href: '/finance', icon: 'wallet' },
     { name: 'Products', href: '/products', icon: 'package' },
     { name: 'Customers', href: '/customers', icon: 'users' },
     { name: 'Inventory', href: '/inventory', icon: 'box' },
