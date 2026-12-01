@@ -1,6 +1,9 @@
 name: ERP03 Dev Container Validation
 
 on:
+  push:
+    branches:
+      - feat/devcontainer-codespaces-v1
   pull_request:
     paths:
       - ".devcontainer/**"
