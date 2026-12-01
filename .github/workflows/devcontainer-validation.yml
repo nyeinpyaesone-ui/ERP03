@@ -90,6 +90,7 @@ on:
       - "ERP-BACKEND/alembic/versions/0009_invoice_numbering_index.py"
       - "ERP-BACKEND/tests/test_deployment_contracts.py"
       - "ERP-BACKEND/alembic/versions/0011_daily_close_permission.py"
+      - "frontend/src/**"
       - "frontend/package.json"
       - "frontend/package-lock.json"
       - ".github/workflows/devcontainer-validation.yml"
