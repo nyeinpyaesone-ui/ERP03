@@ -8,7 +8,7 @@ agent_detect
 cd "$AGENT_ROOT_DIR"
 
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
-OUT=".agent/evidence"
+OUT="${AGENT_EVIDENCE_DIR:-.agent/evidence}"
 mkdir -p "$OUT"
 agent_record_env "$OUT"
 
