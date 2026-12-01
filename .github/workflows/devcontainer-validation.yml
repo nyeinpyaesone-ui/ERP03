@@ -21,6 +21,7 @@ on:
       - "ERP-BACKEND/app/api/purchasing.py"
       - "ERP-BACKEND/app/services/receiving.py"
       - "ERP-BACKEND/tests/test_purchasing_api.py"
+      - "ERP-BACKEND/tests/test_receiving_service.py"
       - "ERP-BACKEND/app/services/daily_close.py"
       - "ERP-BACKEND/app/api/daily_close.py"
       - "ERP-BACKEND/app/schemas/daily_close.py"
@@ -47,6 +48,7 @@ on:
       - "ERP-BACKEND/app/api/purchasing.py"
       - "ERP-BACKEND/app/services/receiving.py"
       - "ERP-BACKEND/tests/test_purchasing_api.py"
+      - "ERP-BACKEND/tests/test_receiving_service.py"
       - "ERP-BACKEND/app/services/daily_close.py"
       - "ERP-BACKEND/app/api/daily_close.py"
       - "ERP-BACKEND/app/schemas/daily_close.py"
@@ -279,7 +281,7 @@ jobs:
 
       - name: Lint purchasing and receiving implementation
         working-directory: ERP-BACKEND
-        run: ruff check app/api/purchasing.py app/services/receiving.py tests/test_purchasing_api.py
+        run: ruff check app/api/purchasing.py app/services/receiving.py tests/test_purchasing_api.py tests/test_receiving_service.py
 
       - name: Run purchasing receipt regression tests
         working-directory: ERP-BACKEND
