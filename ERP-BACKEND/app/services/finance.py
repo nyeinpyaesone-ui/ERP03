@@ -16,9 +16,7 @@ from app.models.identity import Branch
 
 def _money(value: Decimal) -> Decimal:
     if value < 0 or value.as_tuple().exponent < -2:
-        raise ValidationError(
-            "Amounts must be non-negative with at most two decimal places"
-        )
+        raise ValidationError("Amounts must be non-negative with at most two decimal places")
     return value.quantize(Decimal("0.01"))
 
 
@@ -71,16 +69,12 @@ DEFAULT_CHART_OF_ACCOUNTS = (
 )
 
 
-async def ensure_default_chart_of_accounts(
-    session: AsyncSession, *, business_id: UUID
-) -> None:
+async def ensure_default_chart_of_accounts(session: AsyncSession, *, business_id: UUID) -> None:
     """Seed a minimal, tenant-local chart for POS posting and first reports."""
     existing = set(
         (
             await session.scalars(
-                select(FinanceAccount.code).where(
-                    FinanceAccount.business_id == business_id
-                )
+                select(FinanceAccount.code).where(FinanceAccount.business_id == business_id)
             )
         ).all()
     )
@@ -129,9 +123,7 @@ async def post_pos_sale_journal(
     lines: list[tuple[str, str, Decimal, Decimal]] = []
     for payment in payments:
         cash_code = "1000" if payment.method.strip().lower() == "cash" else "1010"
-        lines.append(
-            (cash_code, f"POS collection: {payment.method}", payment.amount, Decimal("0"))
-        )
+        lines.append((cash_code, f"POS collection: {payment.method}", payment.amount, Decimal("0")))
 
     balance = invoice.total - invoice.paid
     if balance > 0:
@@ -164,11 +156,7 @@ async def post_pos_sale_journal(
             JournalEntry.entry_no.like(f"{prefix}%"),
         )
     )
-    sequence = (
-        int(last[len(prefix):]) + 1
-        if last and last[len(prefix):].isdigit()
-        else 1
-    )
+    sequence = int(last[len(prefix) :]) + 1 if last and last[len(prefix) :].isdigit() else 1
     fingerprint_payload = {
         "invoice_id": str(invoice.id),
         "currency": invoice.currency,
@@ -208,9 +196,7 @@ async def post_pos_sale_journal(
     return entry
 
 
-async def list_accounts(
-    session: AsyncSession, *, business_id: UUID
-) -> list[FinanceAccount]:
+async def list_accounts(session: AsyncSession, *, business_id: UUID) -> list[FinanceAccount]:
     result = await session.scalars(
         select(FinanceAccount)
         .where(FinanceAccount.business_id == business_id)
@@ -235,12 +221,8 @@ async def post_journal(
     currency = currency.strip().upper()
     description = description.strip()
     if len(currency) != 3 or not currency.isalpha() or not description:
-        raise ValidationError(
-            "A valid ISO currency code and description are required"
-        )
-    if idempotency_key is not None and (
-        not idempotency_key.strip() or len(idempotency_key) > 255
-    ):
+        raise ValidationError("A valid ISO currency code and description are required")
+    if idempotency_key is not None and (not idempotency_key.strip() or len(idempotency_key) > 255):
         raise ValidationError("Invalid idempotency key")
 
     normalized = []
@@ -250,9 +232,7 @@ async def post_journal(
         debit = _money(Decimal(item.get("debit", 0)))
         credit = _money(Decimal(item.get("credit", 0)))
         if (debit > 0) == (credit > 0):
-            raise ValidationError(
-                "Each journal line must contain exactly one positive side"
-            )
+            raise ValidationError("Each journal line must contain exactly one positive side")
         normalized.append(
             {
                 "account_id": str(item["account_id"]),
@@ -265,9 +245,7 @@ async def post_journal(
         credit_total += credit
 
     if len(normalized) < 2 or debit_total <= 0 or debit_total != credit_total:
-        raise ValidationError(
-            "Journal entry must contain at least two lines and balance exactly"
-        )
+        raise ValidationError("Journal entry must contain at least two lines and balance exactly")
 
     fingerprint_payload = {
         "branch_id": str(branch_id),
@@ -310,9 +288,7 @@ async def post_journal(
             )
             if existing is not None:
                 if existing.request_fingerprint != fingerprint:
-                    raise ConflictError(
-                        "Idempotency key was already used for a different journal"
-                    )
+                    raise ConflictError("Idempotency key was already used for a different journal")
                 return existing
 
         account_ids = {UUID(item["account_id"]) for item in normalized}
@@ -330,9 +306,7 @@ async def post_journal(
         ).all()
         account_map = {item.id: item for item in accounts}
         if set(account_map) != account_ids:
-            raise NotFoundError(
-                "One or more accounts are unavailable for posting in this business"
-            )
+            raise NotFoundError("One or more accounts are unavailable for posting in this business")
 
         prefix = f"JE-{datetime.now(UTC):%Y%m}-"
         last = await session.scalar(
@@ -342,11 +316,7 @@ async def post_journal(
                 JournalEntry.entry_no.like(f"{prefix}%"),
             )
         )
-        sequence = (
-            int(last[len(prefix):]) + 1
-            if last and last[len(prefix):].isdigit()
-            else 1
-        )
+        sequence = int(last[len(prefix) :]) + 1 if last and last[len(prefix) :].isdigit() else 1
         entry = JournalEntry(
             business_id=business_id,
             branch_id=branch_id,
