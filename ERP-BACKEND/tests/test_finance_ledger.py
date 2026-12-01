@@ -34,7 +34,7 @@ async def test_balanced_journal_posts_once_and_trial_balance_balances():
         cash = await create_account(
             session,
             business_id=business.id,
-            code="1000",
+            code="9001",
             name="Cash",
             account_type="asset",
         )
@@ -42,7 +42,7 @@ async def test_balanced_journal_posts_once_and_trial_balance_balances():
         sales = await create_account(
             session,
             business_id=business.id,
-            code="4000",
+            code="9002",
             name="Sales revenue",
             account_type="revenue",
         )
@@ -106,7 +106,7 @@ async def test_journal_rejects_unbalanced_amounts_without_writing():
         cash = await create_account(
             session,
             business_id=business.id,
-            code="1000",
+            code="9001",
             name="Cash",
             account_type="asset",
         )
@@ -114,7 +114,7 @@ async def test_journal_rejects_unbalanced_amounts_without_writing():
         sales = await create_account(
             session,
             business_id=business.id,
-            code="4000",
+            code="9002",
             name="Sales",
             account_type="revenue",
         )
@@ -151,7 +151,7 @@ async def test_journal_cannot_post_another_business_account():
         foreign = await create_account(
             session,
             business_id=business_b.id,
-            code="1000",
+            code="9001",
             name="Foreign cash",
             account_type="asset",
         )
