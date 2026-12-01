@@ -7,7 +7,7 @@ import sqlalchemy as sa
 
 from app.db.base import GUID
 
-revision: str = "0010_inventory_transfer_permission"
+revision: str = "0010_inventory_transfer_perm"
 down_revision: str | Sequence[str] | None = "0009_invoice_numbering_index"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
