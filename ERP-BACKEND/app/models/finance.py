@@ -21,9 +21,7 @@ from app.db.base import GUID, Base, utcnow, uuid_pk
 class FinanceAccount(Base):
     __tablename__ = "finance_accounts"
     __table_args__ = (
-        UniqueConstraint(
-            "business_id", "code", name="uq_finance_accounts_business_code"
-        ),
+        UniqueConstraint("business_id", "code", name="uq_finance_accounts_business_code"),
         Index("ix_finance_accounts_business_type", "business_id", "account_type"),
     )
 
@@ -45,11 +43,15 @@ class JournalEntry(Base):
     __tablename__ = "journal_entries"
     __table_args__ = (
         UniqueConstraint(
-            "business_id", "branch_id", "entry_no",
+            "business_id",
+            "branch_id",
+            "entry_no",
             name="uq_journal_entries_branch_no",
         ),
         UniqueConstraint(
-            "business_id", "branch_id", "idempotency_key",
+            "business_id",
+            "branch_id",
+            "idempotency_key",
             name="uq_journal_entries_idempotency",
         ),
         Index("ix_journal_entries_branch_posted", "branch_id", "posted_at"),
@@ -75,9 +77,7 @@ class JournalEntry(Base):
     source_id: Mapped[UUID | None] = mapped_column(GUID())
     idempotency_key: Mapped[str | None] = mapped_column(String(255))
     request_fingerprint: Mapped[str | None] = mapped_column(String(64))
-    status: Mapped[str] = mapped_column(
-        String(16), default="posted", nullable=False
-    )
+    status: Mapped[str] = mapped_column(String(16), default="posted", nullable=False)
     created_by: Mapped[UUID | None] = mapped_column(
         GUID(), ForeignKey("users.id", ondelete="SET NULL")
     )
@@ -92,9 +92,7 @@ class JournalEntry(Base):
 class JournalLine(Base):
     __tablename__ = "journal_lines"
     __table_args__ = (
-        UniqueConstraint(
-            "entry_id", "line_no", name="uq_journal_lines_entry_line"
-        ),
+        UniqueConstraint("entry_id", "line_no", name="uq_journal_lines_entry_line"),
         CheckConstraint(
             "(debit > 0 AND credit = 0) OR (credit > 0 AND debit = 0)",
             name="journal_line_one_sided",
@@ -111,9 +109,5 @@ class JournalLine(Base):
     )
     line_no: Mapped[int] = mapped_column(nullable=False)
     description: Mapped[str | None] = mapped_column(String(240))
-    debit: Mapped[Decimal] = mapped_column(
-        Numeric(18, 2), default=0, nullable=False
-    )
-    credit: Mapped[Decimal] = mapped_column(
-        Numeric(18, 2), default=0, nullable=False
-    )
+    debit: Mapped[Decimal] = mapped_column(Numeric(18, 2), default=0, nullable=False)
+    credit: Mapped[Decimal] = mapped_column(Numeric(18, 2), default=0, nullable=False)
