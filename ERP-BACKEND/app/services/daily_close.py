@@ -1,6 +1,6 @@
 """Read-only daily sales and payment collection summary."""
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -26,7 +26,7 @@ def business_day_bounds(business_date: date, timezone_name: str) -> tuple[dateti
         datetime.min.time(),
         tzinfo=zone,
     )
-    return start_local.astimezone(ZoneInfo("UTC")), end_local.astimezone(ZoneInfo("UTC"))
+    return start_local.astimezone(UTC), end_local.astimezone(ZoneInfo("UTC"))
 
 
 async def get_daily_sales_summary(
