@@ -65,6 +65,7 @@ def upgrade() -> None:
         sa.Column("debit", sa.Numeric(18, 2), nullable=False, server_default="0"),
         sa.Column("credit", sa.Numeric(18, 2), nullable=False, server_default="0"),
         sa.UniqueConstraint("entry_id", "line_no", name="uq_journal_lines_entry_line"),
+        sa.CheckConstraint("(debit > 0 AND credit = 0) OR (credit > 0 AND debit = 0)", name="ck_journal_lines_journal_line_one_sided"),
     )
     op.create_index("ix_journal_lines_account", "journal_lines", ["account_id", "entry_id"])
     permissions = sa.table("permissions", sa.column("id", GUID()), sa.column("code", sa.String(120)),
