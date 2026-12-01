@@ -5,7 +5,6 @@ from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
 import pytest
-
 from app.api.purchasing import receive_purchase
 from app.core.errors import ForbiddenError, NotFoundError
 from app.schemas.catalog import ReceiveLine, ReceivePurchaseRequest
