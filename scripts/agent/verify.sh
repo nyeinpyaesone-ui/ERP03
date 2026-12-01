@@ -9,11 +9,15 @@ cd "$AGENT_ROOT_DIR"
 
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 OUT="${AGENT_EVIDENCE_DIR:-.agent/evidence}"
-mkdir -p "$OUT"
-agent_record_env "$OUT"
+case "$OUT" in
+  /*) EVIDENCE_DIR="$OUT" ;;
+  *) EVIDENCE_DIR="$PWD/$OUT" ;;
+esac
+mkdir -p "$EVIDENCE_DIR"
+agent_record_env "$EVIDENCE_DIR"
 
-JSON="$PWD/$OUT/$STAMP.json"
-LOG="$PWD/$OUT/$STAMP.steps.log"
+JSON="$EVIDENCE_DIR/$STAMP.json"
+LOG="$EVIDENCE_DIR/$STAMP.steps.log"
 
 set +e
 QUALIFY_LOG="$LOG" bash scripts/qualify.sh --json-out "$JSON"
