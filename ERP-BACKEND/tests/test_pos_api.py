@@ -5,13 +5,12 @@ from uuid import UUID, uuid4
 
 import httpx
 import pytest
-from sqlalchemy import func, select
-
 from app.db.session import SessionFactory
 from app.main import app
 from app.models.erp import Product, StockBalance
 from app.models.finance import JournalEntry, JournalLine
 from app.services.bootstrap import bootstrap_business
+from sqlalchemy import func, select
 
 pytestmark = pytest.mark.integration
 
