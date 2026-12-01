@@ -50,9 +50,7 @@ async def test_transfer_stock_moves_quantity_and_records_balanced_ledger_pair():
     destination = _balance(low_id, product_id, "2")
     source = _balance(high_id, product_id, "8")
     session = MagicMock()
-    session.execute = AsyncMock(
-        side_effect=[_scalar_result(destination), _scalar_result(source)]
-    )
+    session.execute = AsyncMock(side_effect=[_scalar_result(destination), _scalar_result(source)])
     session.add_all = MagicMock()
 
     returned_source, returned_destination = await transfer_stock(
@@ -86,9 +84,7 @@ async def test_transfer_stock_rejects_insufficient_source_balance():
     product_id = uuid4()
     source = _balance(high_id, product_id, "1")
     session = MagicMock()
-    session.execute = AsyncMock(
-        side_effect=[_scalar_result(None), _scalar_result(source)]
-    )
+    session.execute = AsyncMock(side_effect=[_scalar_result(None), _scalar_result(source)])
     session.add = MagicMock()
 
     with pytest.raises(InsufficientStockError):
@@ -109,9 +105,7 @@ async def test_transfer_stock_initializes_missing_destination_balance():
     product_id = uuid4()
     source = _balance(high_id, product_id, "4")
     session = MagicMock()
-    session.execute = AsyncMock(
-        side_effect=[_scalar_result(None), _scalar_result(source)]
-    )
+    session.execute = AsyncMock(side_effect=[_scalar_result(None), _scalar_result(source)])
     session.add = MagicMock()
     session.add_all = MagicMock()
     session.flush = AsyncMock()
