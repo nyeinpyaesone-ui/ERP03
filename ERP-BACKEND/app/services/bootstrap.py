@@ -12,8 +12,8 @@ from app.core.errors import BootstrapConflictError, ValidationError
 from app.core.security import hash_password
 from app.models.erp import Warehouse
 from app.models.identity import Branch, Business, User
-from app.services.rbac import assign_role, ensure_default_roles
 from app.services.finance import ensure_default_chart_of_accounts
+from app.services.rbac import assign_role, ensure_default_roles
 
 
 def validate_required(value: str, field: str, maximum: int) -> str:
