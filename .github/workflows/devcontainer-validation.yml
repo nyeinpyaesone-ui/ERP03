@@ -219,7 +219,13 @@ jobs:
 
       - name: Run inventory transfer regression tests
         working-directory: ERP-BACKEND
-        run: pytest -q tests/test_inventory_api.py tests/test_inventory_service.py
+        run: |
+          pytest -q -o addopts= \
+            --cov=app.api.inventory \
+            --cov=app.services.inventory \
+            --cov-report=term-missing \
+            --cov-fail-under=50 \
+            tests/test_inventory_api.py tests/test_inventory_service.py
 
 
   purchasing-receiving-qualification:
@@ -277,7 +283,13 @@ jobs:
 
       - name: Run purchasing receipt regression tests
         working-directory: ERP-BACKEND
-        run: pytest -q tests/test_purchasing_api.py
+        run: |
+          pytest -q -o addopts= \
+            --cov=app.api.purchasing \
+            --cov=app.services.receiving \
+            --cov-report=term-missing \
+            --cov-fail-under=50 \
+            tests/test_purchasing_api.py tests/test_receiving_service.py
 
 
   daily-close-qualification:
@@ -335,7 +347,13 @@ jobs:
 
       - name: Run daily close scope and timezone tests
         working-directory: ERP-BACKEND
-        run: pytest -q tests/test_daily_close.py
+        run: |
+          pytest -q -o addopts= \
+            --cov=app.api.daily_close \
+            --cov=app.services.daily_close \
+            --cov-report=term-missing \
+            --cov-fail-under=50 \
+            tests/test_daily_close.py
 
       - name: Verify migration chain
         working-directory: ERP-BACKEND
