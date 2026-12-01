@@ -126,7 +126,5 @@ async def test_daily_close_returns_branch_scoped_summary(monkeypatch):
 
     assert response.invoice_count == 1
     assert response.invoice_balance == "25.00"
-    assert response.collection_totals_by_currency == [
-        {"currency": "MMK", "amount": "75.00"}
-    ]
+    assert response.collection_totals_by_currency == [{"currency": "MMK", "amount": "75.00"}]
     get_summary.assert_awaited_once()
