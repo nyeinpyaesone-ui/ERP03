@@ -6,6 +6,7 @@ services:
       context: ..
       dockerfile: .devcontainer/Dockerfile
     init: true
+    user: "${DEVCONTAINER_USER:-vscode}"
     command: ["sleep", "infinity"]
     working_dir: /workspace
     volumes:
