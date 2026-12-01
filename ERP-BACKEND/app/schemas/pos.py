@@ -1,5 +1,4 @@
 """POS cashier-facing catalog and receipt contracts."""
-from decimal import Decimal
 from uuid import UUID
 
 from pydantic import BaseModel
