@@ -1,4 +1,5 @@
 """Finance chart-of-accounts and journal contracts."""
+
 from datetime import datetime
 from decimal import Decimal
 from typing import Literal
