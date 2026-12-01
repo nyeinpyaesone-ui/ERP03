@@ -16,12 +16,13 @@ RUN set -eux; \
     done; \
     apt-get update; \
     apt-get install -y --no-install-recommends ca-certificates curl; \
-    curl -fsSL https://deb.nodesource.com/setup_22.x | bash -; \
+    curl -fsSL https://deb.nodesource.com/setup_22.x -o /tmp/nodesource_setup.sh; \
+    bash /tmp/nodesource_setup.sh; \
     apt-get update; \
     apt-get install -y --no-install-recommends nodejs; \
     node --version; \
     npm --version; \
-    rm -rf /var/lib/apt/lists/*
+    rm -rf /tmp/nodesource_setup.sh /var/lib/apt/lists/*
 
 ENV VIRTUAL_ENV=/opt/erp03-venv
 ENV VENV_DIR=/opt/erp03-venv
