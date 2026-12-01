@@ -3,7 +3,6 @@
 from datetime import date, datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
-from zoneinfo import ZoneInfo
 
 import pytest
 
