@@ -15,6 +15,11 @@ DEFAULT_ROLE_PERMISSIONS: dict[str, tuple[str, ...]] = {
         "customers.manage",
         "suppliers.manage",
         "purchases.receive",
+        "finance.accounts.view",
+        "finance.accounts.manage",
+        "finance.journals.view",
+        "finance.journals.post",
+        "finance.reports.view",
     ),
     "Cashier": ("sales.create",),
 }
