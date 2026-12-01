@@ -12,6 +12,7 @@ services:
       - ..:/workspace:cached
     environment:
       AGENT_ENV: codespace
+      AGENT_EVIDENCE_DIR: /tmp/erp03-agent-evidence
       VENV_DIR: /opt/erp03-venv
       ENVIRONMENT: development
       DATABASE_URL: postgresql+asyncpg://erp03:${POSTGRES_PASSWORD:-erp03-local-only}@postgres:5432/erp03
