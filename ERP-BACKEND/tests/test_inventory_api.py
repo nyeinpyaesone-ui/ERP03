@@ -22,9 +22,7 @@ async def test_transfer_endpoint_checks_scope_and_commits_atomically(monkeypatch
     destination = MagicMock(id=destination_id, quantity=Decimal("4"))
     product = MagicMock(id=product_id)
     session = AsyncMock()
-    session.execute.return_value = _result(
-        [MagicMock(id=source_id), MagicMock(id=destination_id)]
-    )
+    session.execute.return_value = _result([MagicMock(id=source_id), MagicMock(id=destination_id)])
     session.scalar.return_value = product
     transfer = AsyncMock(return_value=(source, destination))
     monkeypatch.setattr("app.api.inventory.transfer_stock", transfer)
