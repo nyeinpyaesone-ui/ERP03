@@ -18,6 +18,7 @@ on:
       - "ERP-BACKEND/app/api/inventory.py"
       - "ERP-BACKEND/app/schemas/inventory.py"
       - "ERP-BACKEND/tests/test_inventory_api.py"
+      - "ERP-BACKEND/alembic/versions/0010_inventory_transfer_permission.py"
       - "frontend/package.json"
       - "frontend/package-lock.json"
       - ".github/workflows/devcontainer-validation.yml"
