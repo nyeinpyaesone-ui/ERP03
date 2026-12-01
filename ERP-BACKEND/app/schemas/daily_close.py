@@ -1,6 +1,7 @@
 """Daily sales reconciliation response contract."""
 
 from datetime import date
+
 from pydantic import BaseModel, Field
 
 
