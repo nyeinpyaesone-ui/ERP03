@@ -60,6 +60,154 @@ async def create_account(
     return account
 
 
+DEFAULT_CHART_OF_ACCOUNTS = (
+    ("1000", "Cash on hand", "asset"),
+    ("1010", "Payment clearing", "asset"),
+    ("1100", "Accounts receivable", "asset"),
+    ("1300", "Inventory", "asset"),
+    ("2100", "Sales tax payable", "liability"),
+    ("4000", "Sales revenue", "revenue"),
+    ("5000", "Cost of goods sold", "expense"),
+)
+
+
+async def ensure_default_chart_of_accounts(
+    session: AsyncSession, *, business_id: UUID
+) -> None:
+    """Seed a minimal, tenant-local chart for POS posting and first reports."""
+    existing = set(
+        (
+            await session.scalars(
+                select(FinanceAccount.code).where(
+                    FinanceAccount.business_id == business_id
+                )
+            )
+        ).all()
+    )
+    for code, name, account_type in DEFAULT_CHART_OF_ACCOUNTS:
+        if code not in existing:
+            session.add(
+                FinanceAccount(
+                    business_id=business_id,
+                    code=code,
+                    name=name,
+                    account_type=account_type,
+                    active=True,
+                    allow_posting=True,
+                )
+            )
+    await session.flush()
+
+
+async def post_pos_sale_journal(
+    session: AsyncSession,
+    *,
+    business_id: UUID,
+    branch_id: UUID,
+    invoice,
+    payments: list,
+    cost_of_goods_sold: Decimal,
+) -> JournalEntry | None:
+    """Post the POS sale and inventory cost in the caller's sale transaction."""
+    required_codes = {"1000", "1010", "1100", "1300", "2100", "4000", "5000"}
+    accounts = (
+        await session.scalars(
+            select(FinanceAccount).where(
+                FinanceAccount.business_id == business_id,
+                FinanceAccount.code.in_(required_codes),
+                FinanceAccount.active.is_(True),
+                FinanceAccount.allow_posting.is_(True),
+            )
+        )
+    ).all()
+    account_by_code = {account.code: account for account in accounts}
+    if set(account_by_code) != required_codes:
+        raise ValidationError(
+            "POS posting requires the complete active default finance account set"
+        )
+
+    lines: list[tuple[str, str, Decimal, Decimal]] = []
+    for payment in payments:
+        cash_code = "1000" if payment.method.strip().lower() == "cash" else "1010"
+        lines.append(
+            (cash_code, f"POS collection: {payment.method}", payment.amount, Decimal("0"))
+        )
+
+    balance = invoice.total - invoice.paid
+    if balance > 0:
+        lines.append(("1100", "Customer receivable", balance, Decimal("0")))
+
+    net_sales = invoice.subtotal - invoice.discount
+    if net_sales > 0:
+        lines.append(("4000", "POS sales revenue", Decimal("0"), net_sales))
+    if invoice.tax > 0:
+        lines.append(("2100", "Sales tax payable", Decimal("0"), invoice.tax))
+
+    cost = cost_of_goods_sold.quantize(Decimal("0.01"))
+    if cost > 0:
+        lines.append(("5000", "Cost of goods sold", cost, Decimal("0")))
+        lines.append(("1300", "Inventory relieved", Decimal("0"), cost))
+
+    if not lines:
+        return None
+
+    debit_total = sum((line[2] for line in lines), Decimal("0"))
+    credit_total = sum((line[3] for line in lines), Decimal("0"))
+    if debit_total != credit_total:
+        raise ValidationError("POS finance posting is not balanced")
+
+    prefix = f"JE-{datetime.now(UTC):%Y%m}-"
+    last = await session.scalar(
+        select(func.max(JournalEntry.entry_no)).where(
+            JournalEntry.business_id == business_id,
+            JournalEntry.branch_id == branch_id,
+            JournalEntry.entry_no.like(f"{prefix}%"),
+        )
+    )
+    sequence = (
+        int(last[len(prefix):]) + 1
+        if last and last[len(prefix):].isdigit()
+        else 1
+    )
+    fingerprint_payload = {
+        "invoice_id": str(invoice.id),
+        "currency": invoice.currency,
+        "debit": str(debit_total),
+        "credit": str(credit_total),
+    }
+    fingerprint = hashlib.sha256(
+        json.dumps(fingerprint_payload, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    entry = JournalEntry(
+        business_id=business_id,
+        branch_id=branch_id,
+        entry_no=f"{prefix}{sequence:06d}",
+        currency=invoice.currency,
+        description=f"POS sale {invoice.invoice_no}",
+        source_type="pos_sale",
+        source_id=invoice.id,
+        idempotency_key=f"pos-sale:{invoice.id}",
+        request_fingerprint=fingerprint,
+        status="posted",
+        posted_at=datetime.now(UTC),
+    )
+    session.add(entry)
+    await session.flush()
+    for line_no, (code, description, debit, credit) in enumerate(lines, start=1):
+        session.add(
+            JournalLine(
+                entry_id=entry.id,
+                account_id=account_by_code[code].id,
+                line_no=line_no,
+                description=description,
+                debit=debit,
+                credit=credit,
+            )
+        )
+    await session.flush()
+    return entry
+
+
 async def list_accounts(
     session: AsyncSession, *, business_id: UUID
 ) -> list[FinanceAccount]:
