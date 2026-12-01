@@ -26,6 +26,18 @@ on:
       - "ERP-BACKEND/app/api/daily_close.py"
       - "ERP-BACKEND/app/schemas/daily_close.py"
       - "ERP-BACKEND/tests/test_daily_close.py"
+      - "ERP-BACKEND/app/api/transactions.py"
+      - "ERP-BACKEND/app/core/transaction_store.py"
+      - "ERP-BACKEND/tests/test_transactions.py"
+      - "ERP-BACKEND/app/api/sales.py"
+      - "ERP-BACKEND/app/services/sales.py"
+      - "ERP-BACKEND/app/schemas/sales.py"
+      - "ERP-BACKEND/tests/test_sales_service.py"
+      - "ERP-BACKEND/tests/test_invoice_numbering.py"
+      - "ERP-BACKEND/alembic/versions/0004_sales_permission.py"
+      - "ERP-BACKEND/alembic/versions/0004_invoice_idempotency.py"
+      - "ERP-BACKEND/alembic/versions/0006_invoice_fingerprint.py"
+      - "ERP-BACKEND/alembic/versions/0009_invoice_numbering_index.py"
       - "ERP-BACKEND/tests/test_deployment_contracts.py"
       - "ERP-BACKEND/alembic/versions/0011_daily_close_permission.py"
       - "frontend/package.json"
@@ -54,6 +66,18 @@ on:
       - "ERP-BACKEND/app/api/daily_close.py"
       - "ERP-BACKEND/app/schemas/daily_close.py"
       - "ERP-BACKEND/tests/test_daily_close.py"
+      - "ERP-BACKEND/app/api/transactions.py"
+      - "ERP-BACKEND/app/core/transaction_store.py"
+      - "ERP-BACKEND/tests/test_transactions.py"
+      - "ERP-BACKEND/app/api/sales.py"
+      - "ERP-BACKEND/app/services/sales.py"
+      - "ERP-BACKEND/app/schemas/sales.py"
+      - "ERP-BACKEND/tests/test_sales_service.py"
+      - "ERP-BACKEND/tests/test_invoice_numbering.py"
+      - "ERP-BACKEND/alembic/versions/0004_sales_permission.py"
+      - "ERP-BACKEND/alembic/versions/0004_invoice_idempotency.py"
+      - "ERP-BACKEND/alembic/versions/0006_invoice_fingerprint.py"
+      - "ERP-BACKEND/alembic/versions/0009_invoice_numbering_index.py"
       - "ERP-BACKEND/tests/test_deployment_contracts.py"
       - "ERP-BACKEND/alembic/versions/0011_daily_close_permission.py"
       - "frontend/package.json"
@@ -362,6 +386,114 @@ jobs:
       - name: Verify migration chain
         working-directory: ERP-BACKEND
         run: alembic upgrade head
+
+  finance-qualification:
+    name: Finance transaction journal and idempotency
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ENVIRONMENT: development
+      SECRET_KEY: qualification-secret-key-with-at-least-32-bytes
+      DATABASE_URL: sqlite+aiosqlite:////tmp/erp03-finance-ci.sqlite3
+      DATABASE_PATH: /tmp/erp03-finance-ci.sqlite3
+    steps:
+      - name: Checkout repository using the runner's Git client
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth_header="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          git -c http.extraheader="AUTHORIZATION: basic $auth_header" fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
+
+      - name: Select Python 3.12 from the hosted tool cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          candidates=( "$RUNNER_TOOL_CACHE"/Python/3.12.*/x64/bin )
+          python_bin=""
+          for candidate in "${candidates[@]}"; do
+            if [ -x "$candidate/python" ]; then python_bin="$candidate"; fi
+          done
+          if [ -z "$python_bin" ]; then
+            echo "Python 3.12 is not present in RUNNER_TOOL_CACHE=$RUNNER_TOOL_CACHE" >&2
+            exit 1
+          fi
+          echo "$python_bin" >> "$GITHUB_PATH"
+          "$python_bin/python" --version
+
+      - name: Install backend dependencies
+        working-directory: ERP-BACKEND
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r dev-requirements.txt
+
+      - name: Lint finance journal implementation
+        working-directory: ERP-BACKEND
+        run: ruff check app/api/transactions.py app/core/transaction_store.py tests/test_transactions.py
+
+      - name: Run finance journal, tenant isolation and idempotency tests
+        working-directory: ERP-BACKEND
+        run: pytest -q -o addopts= tests/test_transactions.py
+
+  pos-qualification:
+    name: POS sales, payments and invoice integrity
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ENVIRONMENT: development
+      SECRET_KEY: qualification-secret-key-with-at-least-32-bytes
+      DATABASE_URL: sqlite+aiosqlite:////tmp/erp03-pos-ci.sqlite3
+      DATABASE_PATH: /tmp/erp03-pos-ci.sqlite3
+    steps:
+      - name: Checkout repository using the runner's Git client
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth_header="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          git -c http.extraheader="AUTHORIZATION: basic $auth_header" fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
+
+      - name: Select Python 3.12 from the hosted tool cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          candidates=( "$RUNNER_TOOL_CACHE"/Python/3.12.*/x64/bin )
+          python_bin=""
+          for candidate in "${candidates[@]}"; do
+            if [ -x "$candidate/python" ]; then python_bin="$candidate"; fi
+          done
+          if [ -z "$python_bin" ]; then
+            echo "Python 3.12 is not present in RUNNER_TOOL_CACHE=$RUNNER_TOOL_CACHE" >&2
+            exit 1
+          fi
+          echo "$python_bin" >> "$GITHUB_PATH"
+          "$python_bin/python" --version
+
+      - name: Install backend dependencies
+        working-directory: ERP-BACKEND
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r dev-requirements.txt
+
+      - name: Lint POS sales and payment implementation
+        working-directory: ERP-BACKEND
+        run: ruff check app/api/sales.py app/services/sales.py app/schemas/sales.py tests/test_sales_service.py tests/test_invoice_numbering.py
+
+      - name: Run POS sale, payment and invoice regression tests
+        working-directory: ERP-BACKEND
+        run: |
+          alembic upgrade head
+          pytest -q -o addopts= tests/test_sales_service.py tests/test_invoice_numbering.py
 
   frontend-qualification:
     name: Frontend lint, tests and build
