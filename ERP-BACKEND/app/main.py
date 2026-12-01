@@ -27,6 +27,7 @@ from fastapi.responses import JSONResponse
 from app.api.auth import router as auth_router
 from app.api.catalog import router as catalog_router
 from app.api.health import router as health_router
+from app.api.inventory import router as inventory_router
 from app.api.purchasing import router as purchasing_router
 from app.api.sales import router as sales_router
 from app.api.transactions import router as transactions_router
@@ -375,4 +376,5 @@ app.include_router(auth_router, prefix="/api/v1")
 app.include_router(sales_router, prefix="/api/v1")
 app.include_router(catalog_router, prefix="/api/v1")
 app.include_router(purchasing_router, prefix="/api/v1")
+app.include_router(inventory_router, prefix="/api/v1")
 app.include_router(transactions_router, prefix="/api/v1")
