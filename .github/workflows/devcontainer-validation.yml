@@ -13,6 +13,8 @@ on:
       - "scripts/doctor.sh"
       - "ERP-BACKEND/requirements.txt"
       - "ERP-BACKEND/dev-requirements.txt"
+      - "ERP-BACKEND/app/services/inventory.py"
+      - "ERP-BACKEND/tests/test_inventory_service.py"
       - "frontend/package.json"
       - "frontend/package-lock.json"
       - ".github/workflows/devcontainer-validation.yml"
