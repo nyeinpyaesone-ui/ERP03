@@ -70,7 +70,7 @@ export const api = {
     const params = new URLSearchParams({ branch_id, warehouse_id });
     if (search) params.set('search', search);
     if (barcode) params.set('barcode', barcode);
-    return request(\`/pos/catalog?\${params.toString()}\`);
+    return request(`/pos/catalog?${params.toString()}`);
   },
   checkoutPos: (payload, idempotencyKey) => request('/pos/checkout', {
     method: 'POST',
@@ -79,7 +79,7 @@ export const api = {
   }),
   getPosReceipt: (invoiceId, branchId) => {
     const params = new URLSearchParams({ branch_id: branchId });
-    return request(\`/pos/receipts/\${invoiceId}?\${params.toString()}\`);
+    return request(`/pos/receipts/${invoiceId}?${params.toString()}`);
   },
 
   // Finance
@@ -95,7 +95,7 @@ export const api = {
   }),
   getTrialBalance: ({ branch_id, currency = 'MMK' }) => {
     const params = new URLSearchParams({ branch_id, currency });
-    return request(\`/finance/trial-balance?\${params.toString()}\`);
+    return request(`/finance/trial-balance?${params.toString()}`);
   },
 
   // Products
