@@ -13,56 +13,49 @@ agent_record_env .agent/evidence
 if [ "$AGENT_TERMUX" -eq 1 ]; then
   cat >&2 <<'MSG'
 ERROR: native Termux detected (bionic libc).
-manylinux aarch64 wheels (asyncpg, cryptography, argon2-cffi) cannot install here.
-
-Enter the glibc environment first:
-
-  pkg install proot-distro
-  proot-distro install ubuntu
-  proot-distro login ubuntu --user builder --shared-tmp
-
-Then re-run:  bash scripts/agent/bootstrap.sh
+manylinux aarch64 wheels cannot be installed reliably in native Termux.
+Enter a glibc environment first, then rerun this script.
 MSG
   exit 3
 fi
 
-if ! command -v node >/dev/null 2>&1; then
-  echo "ERROR: node not found (need >= 20.19; CI uses 22)" >&2
+if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
+  echo "ERROR: Node.js and npm are required." >&2
   exit 4
 fi
 
-NODE_MAJOR="$(node -v | sed 's/^v\([0-9]*\).*/\1/')"
-if [ "$NODE_MAJOR" -lt 20 ]; then
-  echo "ERROR: node $(node -v) too old (Vite 7 needs >= 20.19)" >&2
+# Vite 8 supports Node >=20.19 or >=22.12. Node 22 LTS is installed
+# by the Codespaces image; newer supported major releases are also accepted.
+if ! node -e '
+const [major, minor] = process.versions.node.split(".").map(Number);
+const supported = (major === 20 && minor >= 19) ||
+                  (major === 22 && minor >= 12) ||
+                  major > 22;
+process.exit(supported ? 0 : 1);
+'; then
+  echo "ERROR: unsupported Node $(node -v); Vite 8 requires Node >=20.19 or >=22.12." >&2
   exit 4
 fi
-[ "$NODE_MAJOR" -eq 22 ] || echo "warn: CI uses Node 22, found $(node -v)" >&2
 
-# Toolchain, venv, pinned backend deps, .env generation. Idempotent.
+NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]')"
+[ "$NODE_MAJOR" -eq 22 ] || echo "warn: CI baseline is Node 22; found $(node -v)" >&2
+
 bash scripts/setup.sh --skip-frontend --env-type development
 
-if [ ! -d frontend/node_modules ]; then
-  ( cd frontend && npm ci --no-audit --no-fund --include=optional )
+# The workspace bind mount is active at post-create time, so install frontend
+# dependencies here rather than baking node_modules into the image layer.
+(
+  cd frontend
+  npm ci --no-audit --no-fund --include=optional
+)
+
+# Verify the ARM64 optional Rollup package after npm ci; do not delete unrelated
+# workspace files or the backend virtual environment.
+if [ "$AGENT_ARCH" = "aarch64" ] &&
+   [ ! -d frontend/node_modules/@rollup/rollup-linux-arm64-gnu ]; then
+  echo "ERROR: ARM64 Rollup optional dependency is missing after npm ci." >&2
+  exit 5
 fi
 
-if [ "$AGENT_ARCH" = "aarch64" ] \
-   && [ ! -d frontend/node_modules/@rollup/rollup-linux-arm64-gnu ]; then
-  echo "warn: arm64 rollup binary missing; reinstalling node_modules" >&2
-  ( cd frontend && rm -rf node_modules && npm ci --no-audit --no-fund --include=optional )
-fi
-
-if [ "${AGENT_SERVICES:-0}" = "1" ]; then
-  if command -v redis-server >/dev/null 2>&1; then
-    redis-cli ping >/dev/null 2>&1 || redis-server --daemonize yes --port 6379
-  fi
-  if [ "$AGENT_IS_ROOT" -eq 1 ]; then
-    echo "skip: local postgres (refuses to run as root; use --user or SQLite)" >&2
-  fi
-fi
-
-if [ "$AGENT_PROOT" -eq 1 ] || [ "$AGENT_ARCH" = "aarch64" ]; then
-  export CHOKIDAR_USEPOLLING=1
-  export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=512}"
-fi
-
-echo "bootstrap: env=$AGENT_ENV_NAME arch=$AGENT_ARCH docker=$AGENT_DOCKER node=$(node -v)"
+echo "bootstrap: env=$AGENT_ENV_NAME arch=$AGENT_ARCH node=$(node -v) python=$(python3 -V 2>&1)"
+echo "bootstrap: virtualenv=$VENV_DIR"
