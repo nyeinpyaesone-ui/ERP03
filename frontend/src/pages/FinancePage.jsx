@@ -25,6 +25,10 @@ export default function FinancePage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    if (user?.branch_id) setBranchId((current) => current || user.branch_id);
+  }, [user?.branch_id]);
+
   const loadAccounts = async () => {
     try {
       const result = await api.listFinanceAccounts();
