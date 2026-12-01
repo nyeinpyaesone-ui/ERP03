@@ -19,7 +19,7 @@ def test_business_day_bounds_respect_asia_yangon_offset():
 def test_business_day_bounds_handle_dst_transition():
     start, end = business_day_bounds(date(2026, 3, 8), "America/New_York")
     assert start.tzinfo == UTC
-    assert end.tzinfo == timezone.utc
+    assert end.tzinfo == UTC
     assert end - start == timedelta(hours=23)
 
 
