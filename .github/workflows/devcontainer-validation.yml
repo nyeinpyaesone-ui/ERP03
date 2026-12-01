@@ -45,8 +45,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Checkout repository using the runner's Git client
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth_header="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          git -c http.extraheader="AUTHORIZATION: basic $auth_header" fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
 
       - name: Validate metadata and shell scripts
         run: |
@@ -73,17 +82,26 @@ jobs:
       DATABASE_PATH: /tmp/erp03-backend-ci.sqlite3
       CORS_ORIGINS: http://localhost:3000,http://localhost:5173
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Checkout repository using the runner's Git client
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth_header="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          git -c http.extraheader="AUTHORIZATION: basic $auth_header" fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
 
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: |
-            ERP-BACKEND/requirements.txt
-            ERP-BACKEND/dev-requirements.txt
+      - name: Select preinstalled Python 3.12
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v python3.12
+          python3.12 --version
+          python3.12 -m pip --version
+          echo "$(dirname "$(command -v python3.12)")" >> "$GITHUB_PATH"
 
       - name: Install backend dependencies
         working-directory: ERP-BACKEND
@@ -119,13 +137,26 @@ jobs:
       DATABASE_URL: sqlite+aiosqlite:////tmp/erp03-inventory-ci.sqlite3
       DATABASE_PATH: /tmp/erp03-inventory-ci.sqlite3
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Checkout repository using the runner's Git client
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth_header="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          git -c http.extraheader="AUTHORIZATION: basic $auth_header" fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
 
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      - name: Select preinstalled Python 3.12
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v python3.12
+          python3.12 --version
+          python3.12 -m pip --version
+          echo "$(dirname "$(command -v python3.12)")" >> "$GITHUB_PATH"
 
       - name: Install backend dependencies
         working-directory: ERP-BACKEND
@@ -152,13 +183,26 @@ jobs:
       DATABASE_URL: sqlite+aiosqlite:////tmp/erp03-purchasing-ci.sqlite3
       DATABASE_PATH: /tmp/erp03-purchasing-ci.sqlite3
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Checkout repository using the runner's Git client
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth_header="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          git -c http.extraheader="AUTHORIZATION: basic $auth_header" fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
 
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      - name: Select preinstalled Python 3.12
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v python3.12
+          python3.12 --version
+          python3.12 -m pip --version
+          echo "$(dirname "$(command -v python3.12)")" >> "$GITHUB_PATH"
 
       - name: Install backend dependencies
         working-directory: ERP-BACKEND
@@ -185,13 +229,26 @@ jobs:
       DATABASE_URL: sqlite+aiosqlite:////tmp/erp03-daily-close-ci.sqlite3
       DATABASE_PATH: /tmp/erp03-daily-close-ci.sqlite3
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Checkout repository using the runner's Git client
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth_header="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          git -c http.extraheader="AUTHORIZATION: basic $auth_header" fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
 
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      - name: Select preinstalled Python 3.12
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v python3.12
+          python3.12 --version
+          python3.12 -m pip --version
+          echo "$(dirname "$(command -v python3.12)")" >> "$GITHUB_PATH"
 
       - name: Install backend dependencies
         working-directory: ERP-BACKEND
@@ -216,15 +273,33 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Checkout repository using the runner's Git client
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth_header="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          git -c http.extraheader="AUTHORIZATION: basic $auth_header" fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
 
-      - name: Set up Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
+      - name: Select preinstalled Node.js 22
+        shell: bash
+        run: |
+          set -euo pipefail
+          found=""
+          for candidate in "$RUNNER_TOOL_CACHE"/node/22.*/x64/bin; do
+            if [ -x "$candidate/node" ]; then found="$candidate"; fi
+          done
+          if [ -z "$found" ]; then
+            echo "Node.js 22 is not present in the hosted runner tool cache." >&2
+            exit 1
+          fi
+          echo "$found" >> "$GITHUB_PATH"
+          "$found/node" --version
+          "$found/npm" --version
 
       - name: Install locked frontend dependencies
         working-directory: frontend
@@ -247,14 +322,25 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Checkout repository using the runner's Git client
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth_header="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          git -c http.extraheader="AUTHORIZATION: basic $auth_header" fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
 
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
-
-      - name: Set up Buildx
-        uses: docker/setup-buildx-action@v3
+      - name: Initialize QEMU and Docker Buildx without external Actions
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --privileged --rm tonistiigi/binfmt --install amd64,arm64
+          docker buildx create --name erp03-builder --driver docker-container --use
+          docker buildx inspect --bootstrap
 
       - name: Verify pinned PostgreSQL and Redis platforms
         shell: bash
@@ -281,12 +367,15 @@ jobs:
           PY
 
       - name: Build Dev Container for amd64 and arm64
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: .devcontainer/Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: false
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker buildx build \
+            --builder erp03-builder \
+            --platform linux/amd64,linux/arm64 \
+            --file .devcontainer/Dockerfile \
+            --output type=oci,dest=/tmp/erp03-devcontainer-multiarch.oci \
+            .
 
   compose-integration:
     name: Compose startup and end-to-end qualification
@@ -296,8 +385,17 @@ jobs:
       POSTGRES_PASSWORD: erp03-local-only
       REDIS_PASSWORD: erp03-local-only
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Checkout repository using the runner's Git client
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth_header="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          git -c http.extraheader="AUTHORIZATION: basic $auth_header" fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
 
       - name: Validate Compose model
         run: docker compose -f .devcontainer/docker-compose.yml config --quiet
