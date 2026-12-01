@@ -4,7 +4,6 @@ from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
-
 from app.db.base import GUID
 
 revision: str = "0011_daily_close_permission"
