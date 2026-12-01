@@ -1,11 +1,10 @@
 """Daily close report scope and business-timezone regression tests."""
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
 import pytest
-
 from app.api.daily_close import daily_close
 from app.core.errors import ForbiddenError, NotFoundError, ValidationError
 from app.services.daily_close import business_day_bounds
@@ -13,7 +12,7 @@ from app.services.daily_close import business_day_bounds
 
 def test_business_day_bounds_respect_asia_yangon_offset():
     start, end = business_day_bounds(date(2026, 12, 2), "Asia/Yangon")
-    assert start == datetime(2026, 12, 1, 17, 30, tzinfo=timezone.utc)
+    assert start == datetime(2026, 12, 1, 17, 30, tzinfo=UTC)
     assert end - start == timedelta(days=1)
 
 
