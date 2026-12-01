@@ -26,6 +26,15 @@ on:
       - "ERP-BACKEND/app/api/daily_close.py"
       - "ERP-BACKEND/app/schemas/daily_close.py"
       - "ERP-BACKEND/tests/test_daily_close.py"
+      - "ERP-BACKEND/app/api/finance.py"
+      - "ERP-BACKEND/app/api/pos.py"
+      - "ERP-BACKEND/app/models/finance.py"
+      - "ERP-BACKEND/app/schemas/finance.py"
+      - "ERP-BACKEND/app/schemas/pos.py"
+      - "ERP-BACKEND/app/services/finance.py"
+      - "ERP-BACKEND/alembic/versions/0012_finance_ledger.py"
+      - "ERP-BACKEND/tests/test_finance_ledger.py"
+      - "ERP-BACKEND/tests/test_pos_api.py"
       - "ERP-BACKEND/app/api/transactions.py"
       - "ERP-BACKEND/app/core/transaction_store.py"
       - "ERP-BACKEND/tests/test_transactions.py"
@@ -434,11 +443,11 @@ jobs:
 
       - name: Lint finance journal implementation
         working-directory: ERP-BACKEND
-        run: ruff check app/api/transactions.py app/core/transaction_store.py tests/test_transactions.py
+        run: ruff check app/api/transactions.py app/core/transaction_store.py app/api/finance.py app/models/finance.py app/schemas/finance.py app/services/finance.py tests/test_transactions.py tests/test_finance_ledger.py
 
       - name: Run finance journal, tenant isolation and idempotency tests
         working-directory: ERP-BACKEND
-        run: pytest -q -o addopts= tests/test_transactions.py
+        run: pytest -q -o addopts= tests/test_transactions.py tests/test_finance_ledger.py
 
   pos-qualification:
     name: POS sales, payments and invoice integrity
@@ -487,13 +496,13 @@ jobs:
 
       - name: Lint POS sales and payment implementation
         working-directory: ERP-BACKEND
-        run: ruff check app/api/sales.py app/services/sales.py app/schemas/sales.py tests/test_sales_service.py tests/test_invoice_numbering.py
+        run: ruff check app/api/sales.py app/services/sales.py app/schemas/sales.py app/api/pos.py app/schemas/pos.py tests/test_sales_service.py tests/test_invoice_numbering.py tests/test_pos_api.py
 
       - name: Run POS sale, payment and invoice regression tests
         working-directory: ERP-BACKEND
         run: |
           alembic upgrade head
-          pytest -q -o addopts= tests/test_sales_service.py tests/test_invoice_numbering.py
+          pytest -q -o addopts= tests/test_sales_service.py tests/test_invoice_numbering.py tests/test_pos_api.py
 
   frontend-qualification:
     name: Frontend lint, tests and build
