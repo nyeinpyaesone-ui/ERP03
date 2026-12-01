@@ -15,6 +15,9 @@ on:
       - "ERP-BACKEND/dev-requirements.txt"
       - "ERP-BACKEND/app/services/inventory.py"
       - "ERP-BACKEND/tests/test_inventory_service.py"
+      - "ERP-BACKEND/app/api/inventory.py"
+      - "ERP-BACKEND/app/schemas/inventory.py"
+      - "ERP-BACKEND/tests/test_inventory_api.py"
       - "frontend/package.json"
       - "frontend/package-lock.json"
       - ".github/workflows/devcontainer-validation.yml"
@@ -96,6 +99,38 @@ jobs:
       - name: Run backend test suite
         working-directory: ERP-BACKEND
         run: pytest -q
+
+  inventory-transfer-qualification:
+    name: Inventory transfer API and service regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ENVIRONMENT: development
+      SECRET_KEY: qualification-secret-key-with-at-least-32-bytes
+      DATABASE_URL: sqlite+aiosqlite:////tmp/erp03-inventory-ci.sqlite3
+      DATABASE_PATH: /tmp/erp03-inventory-ci.sqlite3
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install backend dependencies
+        working-directory: ERP-BACKEND
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r dev-requirements.txt
+
+      - name: Lint inventory implementation and tests
+        working-directory: ERP-BACKEND
+        run: ruff check app/api/inventory.py app/schemas/inventory.py app/services/inventory.py tests/test_inventory_api.py tests/test_inventory_service.py
+
+      - name: Run inventory transfer regression tests
+        working-directory: ERP-BACKEND
+        run: pytest -q tests/test_inventory_api.py tests/test_inventory_service.py
 
   frontend-qualification:
     name: Frontend lint, tests and build
