@@ -7,8 +7,9 @@ source "$AGENT_DIR/env.sh"
 agent_detect
 cd "$AGENT_ROOT_DIR"
 
-mkdir -p .agent/evidence
-agent_record_env .agent/evidence
+EVIDENCE_DIR="${AGENT_EVIDENCE_DIR:-.agent/evidence}"
+mkdir -p "$EVIDENCE_DIR"
+agent_record_env "$EVIDENCE_DIR"
 
 if [ "$AGENT_TERMUX" -eq 1 ]; then
   cat >&2 <<'MSG'
