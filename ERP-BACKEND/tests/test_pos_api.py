@@ -1,8 +1,7 @@
 """Integration coverage for cashier-facing POS workflows."""
 
 from decimal import Decimal
-from uuid import UUID
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx
 import pytest
