@@ -22,7 +22,7 @@ async def create_inventory_transfer(
     payload: TransferStockRequest,
     claims: Claims,
     session: AsyncSession = Depends(get_db_session),
-    _auth: dict = Depends(permission_dependency("products.manage")),
+    _auth: dict = Depends(permission_dependency("inventory.transfer")),
 ) -> TransferStockResponse:
     """Transfer stock between active warehouses in one authorized branch."""
     claim_branch = claims.get("branch_id")
