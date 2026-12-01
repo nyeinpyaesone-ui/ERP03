@@ -88,9 +88,7 @@ async def test_cashier_catalog_checkout_and_receipt_round_trip():
                 "branch_id": str(branch.id),
                 "warehouse_id": str(warehouse.id),
                 "currency": "MMK",
-                "lines": [
-                    {"product_id": str(product.id), "quantity": "2"}
-                ],
+                "lines": [{"product_id": str(product.id), "quantity": "2"}],
                 "payments": [
                     {
                         "method": "cash",
