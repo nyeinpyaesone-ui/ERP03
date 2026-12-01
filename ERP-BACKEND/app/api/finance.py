@@ -139,11 +139,7 @@ async def read_trial_balance(
     if claims.get("branch_id") and str(branch_id) != str(claims["branch_id"]):
         raise ForbiddenError("Branch access denied")
     branch = await session.get(Branch, branch_id)
-    if (
-        branch is None
-        or branch.business_id != UUID(claims["business_id"])
-        or not branch.active
-    ):
+    if branch is None or branch.business_id != UUID(claims["business_id"]) or not branch.active:
         raise NotFoundError("Branch is unavailable in this business")
 
     rows = await finance.trial_balance(
