@@ -3,9 +3,9 @@ from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
 import pytest
+from app.api.inventory import create_inventory_transfer
 from app.core.errors import ForbiddenError, NotFoundError
 from app.schemas.inventory import TransferStockRequest
-from app.api.inventory import create_inventory_transfer
 
 
 def _result(items):
