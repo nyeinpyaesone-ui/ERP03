@@ -34,6 +34,9 @@ export async function getAccessToken() { return (await getSession())?.access_tok
 export async function signInWithPassword({ email, password }) { return persistSession(await authRequest("token?grant_type=password", { body: { email, password } })); }
 export async function signUp({ email, password, displayName }) {
   const data = await authRequest("signup", { body: { email, password, data: { display_name: displayName } } });
+  if (Array.isArray(data.user?.identities) && data.user.identities.length === 0) {
+    throw new Error("An account with this email already exists. Sign in instead.");
+  }
   if (data.access_token && data.refresh_token) persistSession(data);
   return data;
 }
