@@ -1,11 +1,6 @@
-/**
- * Auth Context — manages JWT authentication state across the app.
- * Provides login, logout, and current user to all consumers.
- */
-
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { api } from '../services/api';
-import { clearAuthToken, writeAuthToken } from '../services/token-storage.js';
+import { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { api } from "../services/api";
+import { getSession, signInWithPassword, signOut } from "../services/supabase-auth";
 
 const AuthContext = createContext(null);
 
@@ -15,8 +10,8 @@ export function AuthProvider({ children }) {
 
   const loadUser = useCallback(async () => {
     try {
-      const data = await api.me();
-      setUser(data);
+      const session = await getSession();
+      setUser(session?.access_token ? await api.me() : null);
     } catch {
       setUser(null);
     } finally {
@@ -24,33 +19,24 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  useEffect(() => {
-    loadUser();
-  }, [loadUser]);
+  useEffect(() => { loadUser(); }, [loadUser]);
 
-  const login = async (credentials) => {
-    const data = await api.login(credentials);
-    writeAuthToken(data.access_token);
-    setUser(data.user);
-    return data;
-  };
-
-  const logout = useCallback(() => {
-    clearAuthToken();
-    setUser(null);
-    window.location.href = '/login';
+  const login = useCallback(async ({ email, password }) => {
+    await signInWithPassword({ email, password });
+    const principal = await api.me();
+    setUser(principal);
+    return principal;
   }, []);
 
-  const value = {
-    user,
-    loading,
-    login,
-    logout,
-    isAuthenticated: !!user,
-  };
+  const logout = useCallback(async () => {
+    try { await signOut(); } finally {
+      setUser(null);
+      window.location.assign("/login");
+    }
+  }, []);
 
   return (
-    <AuthContext.Provider value={value}>
+    <AuthContext.Provider value={{ user, loading, login, logout, isAuthenticated: Boolean(user) }}>
       {children}
     </AuthContext.Provider>
   );
@@ -58,8 +44,6 @@ export function AuthProvider({ children }) {
 
 export const useAuth = () => {
   const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
+  if (!context) throw new Error("useAuth must be used within an AuthProvider");
   return context;
 };
