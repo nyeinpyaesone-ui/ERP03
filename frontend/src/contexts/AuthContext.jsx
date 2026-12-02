@@ -23,9 +23,14 @@ export function AuthProvider({ children }) {
 
   const login = useCallback(async ({ email, password }) => {
     await signInWithPassword({ email, password });
-    const principal = await api.me();
-    setUser(principal);
-    return principal;
+    try {
+      const principal = await api.me();
+      setUser(principal);
+      return principal;
+    } catch (error) {
+      await signOut();
+      throw error;
+    }
   }, []);
 
   const logout = useCallback(async () => {
