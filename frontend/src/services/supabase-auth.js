@@ -19,7 +19,7 @@ function persistSession(session) {
 function clearSession() { localStorage.removeItem(SESSION_KEY); clearAuthToken(); }
 async function authRequest(path, { body, accessToken } = {}) {
   ensureConfigured();
-  const response = await fetch(`${SUPABASE_URL.replace(/\\/$/, "")}/auth/v1/${path}`, { method: "POST", headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json", ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  const response = await fetch(`${(SUPABASE_URL.endsWith("/") ? SUPABASE_URL.slice(0, -1) : SUPABASE_URL)}/auth/v1/${path}`, { method: "POST", headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json", ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload.msg || payload.message || payload.error_description || "Supabase authentication failed.");
   return payload;
