@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     database_url: str = Field(default="sqlite+aiosqlite:////app/.local/erp03.sqlite3")
     database_path: str = "./.local/erp03.sqlite3"
 
+    # Supabase Auth is enabled when both values are configured.
+    supabase_url: str | None = None
+    supabase_publishable_key: str | None = None
+
     # --- Database pool (auto-tuned by environment) ---
     # Kubernetes HPA permits up to 10 API pods. Keep each process at <=6
     # connections (4 pooled + 2 overflow) to cap API demand at 60 and reserve
@@ -138,6 +142,8 @@ class Settings(BaseSettings):
                 raise ValueError("Production CORS_ORIGINS must use HTTPS")
             if "sqlite" in self.database_url.lower():
                 raise ValueError("Production must use PostgreSQL DATABASE_URL, not SQLite")
+            if bool(self.supabase_url) != bool(self.supabase_publishable_key):
+                raise ValueError("SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY must be configured together")
         return self
 
     @model_validator(mode="after")
