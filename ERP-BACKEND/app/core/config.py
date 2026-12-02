@@ -122,6 +122,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production_security(self) -> Settings:
+        if bool(self.supabase_url) != bool(self.supabase_publishable_key):
+            raise ValueError("SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY must be configured together")
         env = self.environment.lower()
         if env in {"production", "prod"}:
             secret = self.secret_key.get_secret_value()
@@ -142,8 +144,6 @@ class Settings(BaseSettings):
                 raise ValueError("Production CORS_ORIGINS must use HTTPS")
             if "sqlite" in self.database_url.lower():
                 raise ValueError("Production must use PostgreSQL DATABASE_URL, not SQLite")
-            if bool(self.supabase_url) != bool(self.supabase_publishable_key):
-                raise ValueError("SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY must be configured together")
         return self
 
     @model_validator(mode="after")
