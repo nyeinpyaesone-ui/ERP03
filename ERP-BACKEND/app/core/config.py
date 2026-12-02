@@ -123,7 +123,9 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_production_security(self) -> Settings:
         if bool(self.supabase_url) != bool(self.supabase_publishable_key):
-            raise ValueError("SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY must be configured together")
+            raise ValueError(
+                "SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY must be configured together"
+            )
         env = self.environment.lower()
         if env in {"production", "prod"}:
             secret = self.secret_key.get_secret_value()
