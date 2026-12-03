@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError
 from app.core.pagination import Page
 from app.models.erp import Customer, Product, Supplier
+from app.models.identity import Branch
 
 
 def _ensure_branch_scope(claims: dict, branch_id: UUID) -> None:
@@ -29,6 +30,7 @@ def _ensure_branch_scope(claims: dict, branch_id: UUID) -> None:
 async def create_product(
     session: AsyncSession,
     *,
+    claims: dict,
     business_id: UUID,
     branch_id: UUID,
     sku: str,
@@ -39,7 +41,18 @@ async def create_product(
     barcode: str | None = None,
     min_stock: Decimal = Decimal("0"),
 ) -> Product:
-    """Register an active product within one tenant scope."""
+    """Register an active product within a branch owned by the tenant."""
+    _ensure_branch_scope(claims, branch_id)
+    branch = await session.scalar(
+        select(Branch).where(
+            Branch.id == branch_id,
+            Branch.business_id == business_id,
+            Branch.active.is_(True),
+        )
+    )
+    if branch is None:
+        raise ForbiddenError("Branch access denied")
+
     product = Product(
         id=uuid4(),
         business_id=business_id,
