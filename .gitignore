@@ -55,7 +55,7 @@ env/
 .vscode/
 .idea/
 *.swp
-*.swo/
+*.swo
 
 # OS
 .DS_Store
