@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import Claims
+from app.core.config import settings
 from app.core.security import create_access_token, hash_password, verify_password
 from app.db.session import get_db_session
 from app.models.identity import Business, Permission, Role, User, role_permissions, user_roles
@@ -26,6 +27,11 @@ async def login(
     payload: LoginRequest,
     session: AsyncSession = Depends(get_db_session),
 ) -> LoginResponse:
+    if settings.supabase_url:
+        raise HTTPException(
+            status_code=status.HTTP_410_GONE,
+            detail="Password authentication is managed by Supabase Auth",
+        )
     result = await session.execute(
         select(User)
         .join(Business, Business.id == User.business_id)

@@ -5,12 +5,8 @@ export function readAuthToken(storage = globalThis.localStorage) {
 }
 
 export function writeAuthToken(token, storage = globalThis.localStorage) {
-  if (typeof token !== "string" || token.length === 0) {
-    throw new TypeError("A non-empty access token is required");
-  }
-  if (!storage) {
-    throw new Error("Browser storage is unavailable");
-  }
+  if (typeof token !== "string" || token.length === 0) throw new TypeError("A non-empty access token is required");
+  if (!storage) throw new Error("Browser storage is unavailable");
   storage.setItem(TOKEN_KEY, token);
 }
 
