@@ -61,13 +61,11 @@ class OperationService:
 
         # Metrics and transition logs describe durable state, so defer both
         # until the outer PostgreSQL transaction commits. Rollbacks discard them.
-        defer_until_commit(
-            self.session.sync_session,
-            lambda: (
-                record_operation_transition(operation.operation_type, from_state, to_state),
-                logger.info("operation_state_transition", extra=fields),
-            ),
-        )
+        def emit_transition() -> None:
+            record_operation_transition(operation.operation_type, from_state, to_state)
+            logger.info("operation_state_transition", extra=fields)
+
+        defer_until_commit(self.session.sync_session, emit_transition)
 
     # ------------------------------------------------------------------ create
 
@@ -489,10 +487,9 @@ class OperationService:
             self._record_transition(
                 operation, OperationState.PROCESSING.value, operation.state.value
             )
-            defer_until_commit(
-                self.session.sync_session,
-                lambda op_type=operation.operation_type: record_operation_retry(
-                    op_type, "WORKER_LEASE_EXPIRED"
-                ),
-            )
+
+            def record_retry(op_type: str = operation.operation_type) -> None:
+                record_operation_retry(op_type, "WORKER_LEASE_EXPIRED")
+
+            defer_until_commit(self.session.sync_session, record_retry)
         return recovered

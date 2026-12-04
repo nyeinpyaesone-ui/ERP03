@@ -2,7 +2,7 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../../base
-  - ../../base/operation-worker-deployment.yaml
+  - ../../base/operation-worker
 images:
   - name: ghcr.io/nyeinpyaesone-ui/erp03-backend
     newName: ghcr.io/nyeinpyaesone-ui/erp03-backend
