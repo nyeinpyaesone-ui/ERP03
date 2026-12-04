@@ -3,7 +3,7 @@ __pycache__/
 *.py[cod]
 *$py.class
 *.pyd
-*.py~ 
+*.py~
 *.py.class
 *.py.backup
 
