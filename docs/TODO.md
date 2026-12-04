@@ -10,7 +10,7 @@ This file is a dated evidence snapshot, not a live task tracker. Linear project 
 ## Verified repository facts
 
 - Default branch `main` is protected.
-- 11 open PRs and 89 branches were returned by GitHub.
+- 12 open PRs and 90 branches were returned after creating this cleanup PR.
 - Open PRs include seven Dependabot PRs (#353–#359), Supabase Auth PR #349, agent skills PR #348, draft Codespaces PR #347, and draft registration/branch-scope PR #346.
 - PR #349 is open and unmerged; its description states automated verification has not yet run.
 - PR #347 is draft/non-mergeable; recorded runs failed at startup with zero jobs, so job-level checks did not execute.
@@ -20,10 +20,10 @@ This file is a dated evidence snapshot, not a live task tracker. Linear project 
 ## Verified integration state
 
 - Supabase project `erp03` is `ACTIVE_HEALTHY`, PostgreSQL 17.11. Public schema has zero application tables; one migration `20261115125601` is recorded. Security/performance advisor results were empty.
-- Vercel connected project search returned `erpnext`, not an ERP03 project.
+- Vercel project `erp-03` is connected (Vite). Its latest inspected deployment is READY preview; project `live=false`, deployment target null, and SSO protection is enabled. This is not production.
 - Repository Compose files pin PostgreSQL 15.20 and Redis 7.4.12.
 - No direct Redis control-plane inspection was available.
-- Linear previously had only ARIMA project context; a separate ERP03 project has now been created.
+- Linear now has a dedicated `ERP03 — Canonical Architecture & Delivery` project, separate from ARIMA ERP.
 
 ## Priority blockers
 
