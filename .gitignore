@@ -3,7 +3,7 @@ __pycache__/
 *.py[cod]
 *$py.class
 *.pyd
-*.py~
+*.py~ 
 *.py.class
 *.py.backup
 
@@ -27,14 +27,22 @@ yarn-error.log*
 pnpm-debug.log*
 .npm/
 
-# Environment / secrets
+# Environment files (allow committed examples only)
 .env
-secrets/*.txt
-secrets/*.key
 .env.*
 !.env.example
 !.env.*.example
 !.env.production.example
+
+# Secret material (allow documentation only)
+secrets/**
+!secrets/README.md
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Virtual environments
 .venv/
 venv/
 ENV/
@@ -47,7 +55,7 @@ env/
 .vscode/
 .idea/
 *.swp
-*.swo
+*.swo/
 
 # OS
 .DS_Store
