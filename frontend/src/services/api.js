@@ -3,7 +3,9 @@
  * All requests go through /api which Vite proxies to the backend /api/v1.
  */
 
-const API_BASE = import.meta.env?.VITE_API_BASE_URL || '/api';
+import { readAuthToken } from './token-storage.js';
+
+const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
 
 class ApiError extends Error {
   constructor(message, status, data) {
@@ -15,7 +17,7 @@ class ApiError extends Error {
 }
 
 async function request(path, options = {}) {
-  const token = typeof localStorage !== 'undefined' ? localStorage.getItem('erp03_token') : null;
+  const token = readAuthToken();
   const headers = {
     'Content-Type': 'application/json',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),

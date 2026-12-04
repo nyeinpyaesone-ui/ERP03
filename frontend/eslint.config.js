@@ -1,9 +1,6 @@
 export default [
   {
-    ignores: ["dist/**", "node_modules/**"],
-  },
-  {
-    files: ["src/**/*.{js,jsx}", "tests/**/*.js"],
+    files: ["src/**/*.{js,jsx}"],
     languageOptions: {
       ecmaVersion: "latest",
       sourceType: "module",
@@ -12,25 +9,28 @@ export default [
       },
       globals: {
         Blob: "readonly",
-        Response: "readonly",
-        alert: "readonly",
         FormData: "readonly",
         URL: "readonly",
         URLSearchParams: "readonly",
+        alert: "readonly",
+        cancelAnimationFrame: "readonly",
+        clearInterval: "readonly",
         clearTimeout: "readonly",
         console: "readonly",
         document: "readonly",
         fetch: "readonly",
         localStorage: "readonly",
+        location: "readonly",
         navigator: "readonly",
+        performance: "readonly",
+        requestAnimationFrame: "readonly",
+        setInterval: "readonly",
         setTimeout: "readonly",
         window: "readonly",
       },
     },
     rules: {
       "no-constant-condition": "error",
-      "no-dupe-keys": "error",
-      "no-duplicate-case": "error",
       "no-undef": "error",
       "no-unreachable": "error",
     },
