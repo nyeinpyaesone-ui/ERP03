@@ -1,131 +1,101 @@
 # ERP03 — Agent Instructions
 
-Production FastAPI backend (`ERP-BACKEND/`), React/Vite frontend (`frontend/`), Terraform infra (`infra/`). Single deployable unit.
+FastAPI backend (`ERP-BACKEND/`), React/Vite frontend (`frontend/`), Terraform + Kubernetes (`infra/`). Modular monolith, one deployable unit. Root `tests/` holds CI workflow-contract tests, not app tests.
 
-## The two-command contract (everything)
-
-Run these, in order, in every environment:
+## Completion contract
 
 ```bash
-bash scripts/agent/bootstrap.sh   # idempotent; safe to re-run (creates .venv)
-bash scripts/agent/verify.sh      # the only completion gate (writes .agent/evidence/*.json)
+bash scripts/agent/bootstrap.sh   # idempotent; creates .venv, installs backend + frontend deps
+bash scripts/agent/verify.sh      # the only completion gate
 ```
 
-A task is **not** complete without `RESULT PASS`. Quote `.agent/evidence/<stamp>.json` and the `RESULT` line.
+A task is not complete without `RESULT PASS`. Quote `.agent/evidence/<stamp>.json` and the `RESULT` line. `make agent-verify` = `scripts/agent/verify.sh` = `scripts/qualify.sh` (ruff → compile → migrate → pytest → frontend build). Do not invent a second gate.
 
-`make agent-verify` = `scripts/agent/verify.sh` = `scripts/qualify.sh` (ruff → compile → migrate → tests → frontend build). Do not run two different verification gates.
-
-## Exact commands
+## Commands
 
 Run from repo root unless noted.
 
 | Purpose | Command |
-|---------|---------|
-| Bootstrap | `bash scripts/agent/bootstrap.sh` |
-| Full setup (dev env) | `./scripts/setup.sh` |
-| Full gate (completion) | `bash scripts/agent/verify.sh` |
-| Lint + format | `cd ERP-BACKEND && ruff check app tests alembic && ruff format --check app tests alembic` |
-| Tests | `cd ERP-BACKEND && pytest -q` (57 passed, 1 skipped — PG-only concurrency test skips on SQLite) |
-| Single test | `cd ERP-BACKEND && .venv/bin/pytest tests/test_api.py -k <name> -q` |
-| Alembic head | `cd ERP-BACKEND && .venv/bin/alembic heads` (single head expected — currently `0009_invoice_numbering_index`) |
-| Migrate | `cd ERP-BACKEND && DATABASE_URL=<url> .venv/bin/alembic upgrade head` (before backend start) |
-| Frontend build | `./scripts/build-frontend.sh` (Vite 5.4.11) |
-| Start backend | `cd ERP-BACKEND && .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000` |
+|---|---|
+| Gate | `bash scripts/agent/verify.sh` |
+| Backend lint | `cd ERP-BACKEND && ruff check app tests alembic && ruff format --check app tests alembic` |
+| Black (CI-only) | `black --check <changed .py>` — black 26.10.1 from `dev-requirements.txt`, not installed by bootstrap |
+| Typecheck (CI gate) | `cd ERP-BACKEND && ../.venv/bin/python -m mypy app/ --ignore-missing-imports --no-error-summary` |
+| Tests | `cd ERP-BACKEND && ../.venv/bin/pytest -q` → 97 passed, 3 skipped on SQLite |
+| One test | `cd ERP-BACKEND && ../.venv/bin/pytest tests/test_api.py -k <name> -q` |
+| Force PostgreSQL | `QUALIFY_REQUIRE_POSTGRES=1 bash scripts/agent/verify.sh` (runs the 3 skipped lock tests) |
+| Workflow contracts | `.venv/bin/python -m unittest discover -s tests -p "test_*_contracts.py" -v` (also `test_docker_image_workflow.py`) |
+| Alembic head | `cd ERP-BACKEND && ../.venv/bin/alembic heads` → `0009_invoice_numbering_index` |
+| Migrate | `cd ERP-BACKEND && DATABASE_URL=<url> ../.venv/bin/alembic upgrade head` |
+| Frontend build | `./scripts/build-frontend.sh` (Vite 8.4.0, React 19) |
+| Frontend lint/test | `cd frontend && npm run lint && npm test` |
+| API | `cd ERP-BACKEND && ../.venv/bin/uvicorn app.main:app --port 8000` |
+| Worker | `cd ERP-BACKEND && PROCESS_ROLE=worker ../.venv/bin/python -m app.workers.operations` |
 
-CI uses Python 3.12 / Node 22; local Python may be 3.14 (asyncpg 0.32.0 works on 3.14). Frontend is Vite 5.4.11 (not Vite 7).
+CI is Python 3.12 / Node 22; this workspace runs Python 3.14 / Node 22. `scripts/qualify.sh` falls back to `sqlite+aiosqlite:////tmp/erp03-qualify.sqlite3` when PostgreSQL is unreachable and records `used_pg:false`.
 
-## Critical invariants (verify before changes)
+## GitHub / CI quirks (hard-earned)
 
-| Invariant | How to check |
-|-----------|--------------|
-| GitHub Actions pinned to full commit SHAs | `python scripts/pin-github-actions.py --check` must PASS (`sha_pinning_required=true`; 23 refs) |
-| Single Alembic head | `alembic heads` returns one revision (`0009_invoice_numbering_index`) |
-| `Settings.extra == "forbid"` | Any undeclared env var → startup crash (`app/core/config.py`) |
-| Production rejects SQLite | `ENVIRONMENT=production` + SQLite URL → `ValueError` (`app/core/config.py`) |
-| Ruff config in `pyproject.toml` | target-version py312, line-length 100, excludes `alembic/versions` from src but `ruff check` still scans `alembic/` dir |
+- `pull_request` workflows only fire when the PR base is **`main`**. Retargeting an existing PR may not trigger them; opening a fresh PR from the same branch does.
+- Workflows are read from the PR merge commit, so a branch that restores `.github/workflows/` gets checks even while `main` has none.
+- An empty YAML job (a `job-name:` with no body) makes GitHub reject the whole workflow as a zero-job `startup_failure`. Validate edits with `actionlint`; `.github/actionlint.yaml` declares the self-hosted `erp03-k8s` label.
+- Actions policy is `allowed_actions: selected` + `sha_pinning_required`. Third-party actions that are not GitHub-owned/verified are rejected before any job starts — that produced the #268/#333 zero-job failures. Install tools with checksum-pinned downloads (see `policy.yml`, `iac.yml`).
+- Every `uses:` must be a 40-char SHA. Audit: `python scripts/pin-github-actions.py --check` (91 refs).
+- `main` ruleset: 1 approval, thread resolution, deployments to `copilot`/`Docker01`; the required-checks list is empty. Do not use the admin bypass.
+- CI gates that local `ruff` misses: Black, `mypy app/`, `conftest` OPA on `kustomize build` output, `terraform fmt/validate/plan`, and the root workflow-contract tests.
+
+## Invariants
+
+| Invariant | Check |
+|---|---|
+| Actions SHA-pinned | `python scripts/pin-github-actions.py --check` |
+| Single Alembic head | `alembic heads` → `0009_invoice_numbering_index` |
+| `Settings.extra="forbid"` | An undeclared env var crashes startup (`app/core/config.py`) |
+| Production rejects SQLite | `ENVIRONMENT=production` + SQLite URL → `ValueError` |
+| Ruff config | Root `pyproject.toml`: py312, 100 cols; `alembic/versions` excluded from `src` but still linted |
+| Evidence ignored | `.agent/` is gitignored; a few legacy evidence files are force-tracked — don't add more |
 
 ## Environment & secrets
 
-Two `.env` files — never mix:
+- `ERP-BACKEND/.env` — backend runtime. `.env.compose` — Compose only; the backend never reads it (`extra="forbid"`).
+- `PROCESS_ROLE=api|worker`; the worker pool is capped at 2 pooled + 2 overflow connections.
+- Never commit `.env*`, `secrets/`, or `.agent/`.
+- `scripts/deploy-production.sh` is intentionally a fail-closed guard (exit 78). Do not turn it into a deployer; the production overlay still has `REPLACE_WITH_REAL_*` digests.
 
-- `ERP-BACKEND/.env` — backend runtime (`SECRET_KEY`, `DATABASE_URL`, `CORS_ORIGINS`, `REDIS_URL`)
-- `.env.compose` — Docker Compose only (`POSTGRES_PASSWORD`, `DOCKERHUB_IMAGE_*`, `SECRET_KEY`)
-
-The compose file is **not** read by the backend (Settings uses `extra="forbid"`).
-
-Docker Hub images (multi-arch amd64/arm64): `nyeinpyaesone-ui/erp03-backend`, `nyeinpyaesone-ui/erp03-frontend` (`IMAGE_TAG=latest`).
-
-Never commit real credentials, `.env` files, or anything under `secrets/` or `.agent/`. All three are gitignored.
-
-## Database & migrations
-
-- Single head only (`0009_invoice_numbering_index`); review generated migrations in `alembic/versions/`.
-- `alembic upgrade head` before starting the backend.
-- Integration tests require PostgreSQL; `qualify.sh` falls back to hermetic SQLite when PG is unreachable (expected in proot/Termux).
-- Markers: `integration`, `requires_database`. There is no `postgres` marker.
-
-## Idempotency & concurrency (core domain logic — easy to get wrong)
+## Domain logic (easy to break)
 
 POS sale (`app/services/sales.py`):
-- Fingerprint = SHA-256(canonical JSON of the sale command); key = `{business_id}:{client_idempotency_key}`
-- Conflict codes: `IDEMPOTENCY_PAYLOAD_MISMATCH` | `IDEMPOTENCY_KEY_REUSED`
-- Locks: `SELECT ... FOR UPDATE` on Branch (serializes `invoice_no`), then Warehouse/Customer/Product; savepoint per InvoiceItem + Payment; duplicate `invoice_no` → replay existing.
+- Fingerprint = SHA-256(canonical JSON); key = `{business_id}:{client_idempotency_key}`.
+- Conflicts: `IDEMPOTENCY_PAYLOAD_MISMATCH` | `IDEMPOTENCY_KEY_REUSED`.
+- Lock order: Branch (`FOR UPDATE`, serializes `invoice_no`) → Warehouse/Customer/Product; savepoint per item/payment; duplicate `invoice_no` → replay.
 
-Cross-module (`app/services/orchestration.py`):
-- 6-state machine: `PENDING → PROCESSING → COMMITTED | FAILED → RECONCILIATION_REQUIRED | CANCELLED`
-- Claim = conditional UPDATE; `SKIP LOCKED` on PostgreSQL, plain `FOR UPDATE` on SQLite
-- Exponential backoff `2^retry_count` s (capped 1 hr); reconciliation reclaims stale `PROCESSING` (>5 min)
+Orchestration (`app/services/orchestration.py`, `app/workers/operations.py`):
+- `PENDING → PROCESSING → COMMITTED | FAILED → RECONCILIATION_REQUIRED | CANCELLED`.
+- Claim is a conditional UPDATE; `SKIP LOCKED` on PostgreSQL, `FOR UPDATE` on SQLite. Backoff `2^retry_count`, capped at 1 h.
+- The lease is `updated_at`; `heartbeat` advances it and `reconcile_stale` reclaims rows older than `OPERATION_WORKER_STALE_SECONDS`. Keep heartbeat < stale (startup validation enforces it). Reclaim counts as a failed attempt.
+- POS reclaim verifies the committed invoice/items/payments; it must never re-charge.
+- Metrics are emitted only after commit (`app/core/operation_metrics.py`), never inside savepoints.
 
-SQLite journal (`app/core/transaction_store.py`): WAL mode + `BEGIN IMMEDIATE`; legacy rows without fingerprint → `IDEMPOTENCY_KEY_REUSED`.
+SQLite journal (`app/core/transaction_store.py`): WAL + `BEGIN IMMEDIATE`; legacy rows without a fingerprint → `IDEMPOTENCY_KEY_REUSED`.
 
-## Rate limiting (Redis-backed)
+## Rate limiting & TypeSafe
 
-`RedisRateLimitMiddleware` (`app/main.py`): Redis ZSET sliding window; returns 429 + `Retry-After`. Settings: `rate_limit_enabled`, `rate_limit_requests`, `rate_limit_window`, `redis_url`, `trusted_proxies`.
-
-## TypeSafe (optional)
-
-Enable: `TYPESAFE_ENABLED=true`, `TYPESAFE_API_KEY=<key>`. Non-blocking (error returned even if TypeSafe fails). Confidence: act ≥ 0.70, escalate ≥ 0.40; risk score ≥ 75 is a high-risk gate; same command → replay.
+- `RedisRateLimitMiddleware` (`app/main.py`): Redis ZSET sliding window → 429 + `Retry-After`.
+- TypeSafe is optional (`TYPESAFE_ENABLED`, `TYPESAFE_API_KEY`) and non-blocking. Act ≥ 0.70, escalate ≥ 0.40, risk ≥ 75 gates; the same command replays.
 
 ## Common tasks
 
-Add a new API endpoint: schema in `app/schemas/<domain>.py` → service in `app/services/<domain>.py` → route in `app/api/<domain>.py` → `app.include_router(...)` in `app/main.py` → test in `tests/test_<domain>.py`. Not live until registered in `main.py`.
+- Endpoint: schema `app/schemas/<d>.py` → service `app/services/<d>.py` → route `app/api/<d>.py` → `include_router` in `app/main.py` → test. Not live until registered.
+- Column: model → `alembic revision --autogenerate -m "<name>"` → review → `alembic upgrade head`.
 
-Add a DB column: modify `app/models/*.py` → `alembic revision --autogenerate -m "<name>"` → review `alembic/versions/` → `alembic upgrade head`.
+## Boundaries
 
-## CI workflows
-
-| Workflow | Trigger | Key steps |
-|----------|---------|-----------|
-| `ci.yml` | push/PR `main`, `feat/**`, `fix/**` | PG + Redis services → compile → migrate (5 retries) → pytest (3 retries) → frontend build |
-| `quality.yml` | push/PR | ruff check/format + compileall + frontend build |
-| `security.yml` | schedule/PR | pip-audit + CodeQL |
-| `container.yml` | push tag/main/release | Docker Hub multi-arch (amd64/arm64) + provenance + SBOM |
-| `iac.yml` | push/PR | terraform fmt/validate/plan |
-| `release.yml` | push tags `v*` | SemVer tag → GitHub Release → PyPI |
-
-All GitHub Actions references pinned to 40-char commit SHAs. Concurrency groups (`ci-${{ github.ref }}`, `quality-${{ github.ref }}`) cancel in-progress runs. CI secrets: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`; `PYPI_TOKEN` (release).
-
-## Local development quirks (verified)
-
-| Issue | Workaround |
-|---------|------------|
-| `gh auth` (no browser) | `echo "<pat>\|gh auth login --with-token` |
-| Docker unavailable (proot/Termux) | `[SKIP] docker reason=no-daemon` expected; never fake a pass |
-| `[SKIP] postgres reason=sqlite-fallback` | Expected when PG unreachable; suite fully green on SQLite |
-
-Environment differences (proot arm64, Codespaces, CI) live inside `scripts/agent/`. **Never hardcode `apt`, `sudo`, `docker` or `systemd`.** See `docs/agent/ENVIRONMENTS.md` and `docs/agent/WORKFLOW.md`.
-
-## Boundaries (do not)
-
-- Do not add dependencies to make a gate pass.
-- Do not disable a gate (`|| true`, `continue-on-error`, `# noqa`) to go green.
-- Do not commit `.env`, `secrets/`, or `.agent/`.
-- Do not force-push or rewrite history; no credential rotation without approval.
+- Don't add dependencies or disable gates (`|| true`, `continue-on-error`, `# noqa`) to go green.
+- Don't force-push, rewrite history, or change rulesets/credentials without explicit approval.
+- Don't claim completion without quoted evidence.
 
 ## References
 
-- `docs/agent/WORKFLOW.md` — agent loop (detect → bootstrap → work → verify → evidence → commit)
-- `docs/agent/ENVIRONMENTS.md` — per-environment capability matrix
-- `scripts/pin-github-actions.py` — SHA-pin audit (`--check` must PASS)
-- `docs/PR_MERGE_ORDER.md` — merge sequence for open PRs
-- `infra/` — Terraform modules for cloud deployment
+- `docs/agent/WORKFLOW.md`, `docs/agent/ENVIRONMENTS.md`
+- `ERP-BACKEND/docs/OPERATION_RECOVERY.md`, `ERP-BACKEND/docs/OPERATION_WORKER.md`
+- `docs/DEPLOY_RUNBOOK.md`, `docs/PR_MERGE_ORDER.md`
