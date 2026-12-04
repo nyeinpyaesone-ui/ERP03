@@ -21,6 +21,14 @@
 
 Legal transitions are enforced by `OperationState.can_transition_to` and `OperationService`. Retry backoff is exponential and capped at one hour; `max_retries` bounds automatic attempts.
 
+## Lease semantics
+
+- A claim sets `state=processing`, `claimed_by` and `claimed_at` with a conditional update, so two workers cannot both own the same row.
+- `heartbeat(operation_id)` extends the lease by advancing `updated_at`, and refuses when the caller no longer owns a `processing` row.
+- `reconcile_stale` reclaims rows whose `updated_at` is older than `OPERATION_WORKER_STALE_SECONDS`. The reclaim counts as a failed attempt and applies the normal retry backoff.
+- Keep `OPERATION_WORKER_HEARTBEAT_SECONDS` strictly below `OPERATION_WORKER_STALE_SECONDS`; startup validation rejects other values. A handler that blocks longer than the stale window without a heartbeat can be reclaimed while it is still running, so keep handlers short or raise the stale window rather than the heartbeat.
+- Reclaiming a POS sale is safe because the handler verifies the committed invoice, items and payments before completing the operation; it never re-charges the customer.
+
 ## Read-only triage
 
 Run against the intended environment using a read-only database role:
