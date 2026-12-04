@@ -17,6 +17,22 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError
 from app.core.pagination import Page
 from app.models.erp import Customer, Product, Supplier
+from app.models.identity import Branch
+
+
+async def _ensure_branch_belongs_to_business(
+    session: AsyncSession, *, business_id: UUID, branch_id: UUID
+) -> None:
+    """Reject a branch ID that is not active and owned by the authenticated tenant."""
+    branch = await session.scalar(
+        select(Branch.id).where(
+            Branch.id == branch_id,
+            Branch.business_id == business_id,
+            Branch.active.is_(True),
+        )
+    )
+    if branch is None:
+        raise ForbiddenError("Branch access denied")
 
 
 def _ensure_branch_scope(claims: dict, branch_id: UUID) -> None:
@@ -38,8 +54,12 @@ async def create_product(
     unit: str = "pcs",
     barcode: str | None = None,
     min_stock: Decimal = Decimal("0"),
+    claims: dict | None = None,
 ) -> Product:
-    """Register an active product within one tenant scope."""
+    """Register an active product within one tenant and branch scope."""
+    if claims is not None:
+        _ensure_branch_scope(claims, branch_id)
+    await _ensure_branch_belongs_to_business(session, business_id=business_id, branch_id=branch_id)
     product = Product(
         id=uuid4(),
         business_id=business_id,
@@ -117,6 +137,7 @@ async def create_customer(
 ) -> Customer:
     """Register a walk-in account for one branch of the tenant."""
     _ensure_branch_scope(claims, branch_id)
+    await _ensure_branch_belongs_to_business(session, business_id=business_id, branch_id=branch_id)
     customer = Customer(
         id=uuid4(),
         business_id=business_id,
@@ -176,6 +197,7 @@ async def create_supplier(
 ) -> Supplier:
     """Register a supplier/payable account for the tenant."""
     _ensure_branch_scope(claims, branch_id)
+    await _ensure_branch_belongs_to_business(session, business_id=business_id, branch_id=branch_id)
     supplier = Supplier(
         id=uuid4(),
         business_id=business_id,

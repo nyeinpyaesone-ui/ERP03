@@ -210,3 +210,65 @@ def select_balance(product_id, warehouse_id):
         .where(StockBalance.product_id == product_id)
         .where(StockBalance.warehouse_id == warehouse_id)
     )
+
+
+@pytest.mark.asyncio
+async def test_catalog_and_receiving_writes_reject_foreign_tenant_branches():
+    tenant_a, _branch_a, _warehouse_a, _user_a = await _bootstrap("TENANTA")
+    tenant_b, branch_b, warehouse_b, _user_b = await _bootstrap("TENANTB")
+    unscoped_claims = {"business_id": str(tenant_a.id)}
+
+    async with SessionFactory() as session, session.begin():
+        with pytest.raises(ForbiddenError, match="Branch access denied"):
+            await create_product(
+                session,
+                business_id=tenant_a.id,
+                branch_id=branch_b.id,
+                sku=f"FOREIGN-{uuid4().hex[:8]}",
+                name="Must not cross tenants",
+                sale_price=Decimal("1.00"),
+                claims=unscoped_claims,
+            )
+
+        with pytest.raises(ForbiddenError, match="Branch access denied"):
+            await create_customer(
+                session,
+                claims=unscoped_claims,
+                business_id=tenant_a.id,
+                branch_id=branch_b.id,
+                code=f"FOREIGN-{uuid4().hex[:8]}",
+                name="Must not cross tenants",
+            )
+
+        with pytest.raises(ForbiddenError, match="Branch access denied"):
+            await create_supplier(
+                session,
+                claims=unscoped_claims,
+                business_id=tenant_a.id,
+                branch_id=branch_b.id,
+                code=f"FOREIGN-{uuid4().hex[:8]}",
+                name="Must not cross tenants",
+            )
+
+        with pytest.raises(SaleValidationError, match="Branch is not valid"):
+            await receive_purchase_lines(
+                session,
+                business_id=tenant_a.id,
+                branch_id=branch_b.id,
+                warehouse_id=warehouse_b.id,
+                lines=[(uuid4(), Decimal("1"), Decimal("1.00"))],
+            )
+
+        branch_scoped_claims = {
+            "business_id": str(tenant_a.id),
+            "branch_id": str(_branch_a.id),
+        }
+        with pytest.raises(ForbiddenError, match="Branch access denied"):
+            await receive_purchase_lines(
+                session,
+                business_id=tenant_a.id,
+                branch_id=branch_b.id,
+                warehouse_id=warehouse_b.id,
+                lines=[(uuid4(), Decimal("1"), Decimal("1.00"))],
+                claims=branch_scoped_claims,
+            )

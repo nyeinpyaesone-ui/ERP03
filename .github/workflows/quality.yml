@@ -48,6 +48,7 @@ jobs:
         run: ruff format --check app tests alembic
 
       - name: Run pinned Black check on changed Python files
+        working-directory: ${{ github.workspace }}
         run: |
           set -Eeuo pipefail
           base_ref="origin/${GITHUB_BASE_REF:-main}"

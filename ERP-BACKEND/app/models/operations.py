@@ -11,8 +11,9 @@ Legal lifecycle transitions:
     PENDING -> PROCESSING -> FAILED     (domain error, retryable)
     FAILED  -> PROCESSING               (retry after backoff)
     PROCESSING -> RECONCILIATION_REQUIRED  (max retries exceeded)
-    RECONCILIATION_REQUIRED -> CANCELLED   (terminal, manual review)
-    any -> CANCELLED                    (manual abort)
+    RECONCILIATION_REQUIRED -> PROCESSING (operator-approved recovery attempt)
+    RECONCILIATION_REQUIRED -> CANCELLED  (terminal, manual review)
+    any -> CANCELLED                     (manual abort)
 
 An operation is *committed* only when its domain transaction commits. The
 operation row itself is updated in the same PostgreSQL transaction as the
@@ -127,6 +128,11 @@ class Operation(Base):
         if current in _TERMINAL_STATES:
             return False
         if next_state == OperationState.CANCELLED:
+            return True
+        if (
+            current == OperationState.RECONCILIATION_REQUIRED
+            and next_state == OperationState.PROCESSING
+        ):
             return True
         if current == OperationState.PENDING and next_state == OperationState.PROCESSING:
             return True
