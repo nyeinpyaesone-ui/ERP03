@@ -1,0 +1,4 @@
+self-hosted-runner:
+  # Custom label for the self-hosted runner used by the Kubernetes preflight job.
+  labels:
+    - erp03-k8s
