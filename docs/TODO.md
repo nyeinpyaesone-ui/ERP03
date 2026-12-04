@@ -22,6 +22,7 @@ This file is a dated evidence snapshot, not a live task tracker. Linear project 
 - Supabase project `erp03` is `ACTIVE_HEALTHY`, PostgreSQL 17.11. Public schema has zero application tables; one migration `20261115125601` is recorded. Security/performance advisor results were empty.
 - Vercel project `erp-03` is connected (Vite). Its latest inspected deployment is READY preview; project `live=false`, deployment target null, and SSO protection is enabled. This is not production.
 - Repository Compose files pin PostgreSQL 15.20 and Redis 7.4.12.
+- README.md contained stale FastAPI, SQLAlchemy, redis-py and Vite versions; the cleanup branch aligns it to current requirements and lockfile values.
 - No direct Redis control-plane inspection was available.
 - Linear now has a dedicated `ERP03 — Canonical Architecture & Delivery` project, separate from ARIMA ERP.
 

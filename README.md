@@ -6,18 +6,18 @@
 
 ## Overview
 
-ERP03 is a multi-tenant business ERP implemented as a modular monolith. The frontend is React/Vite; the API and domain services run in FastAPI. PostgreSQL is the authoritative relational store, Redis supports distributed rate limiting, and the current transaction-intent journal is a separate SQLite component with a documented multi-replica limitation.
+ERP03 is a multi-tenant business ERP implemented as a modular monolith. The frontend is React/Vite; the API and domain services run in FastAPI. PostgreSQL is the authoritative relational store, Redis supports bounded distributed rate limiting, and the current transaction-intent journal is a separate SQLite component with a documented multi-replica limitation.
 
 ## Current technology baseline
 
 | Layer | Technology |
 |---|---|
 | Backend runtime | Python 3.12.13 slim |
-| API | FastAPI 0.162.0, Uvicorn 0.54.0 |
-| ORM / migrations | SQLAlchemy 2.1.8 async, Alembic 1.20.1 |
-| Database | PostgreSQL 15; SQLite for local journal/development paths |
-| Cache / rate limit | Redis server 7.4 in Kubernetes; redis-py 8.1.0 |
-| Frontend | React 19.3.1, Vite 8.3.6 |
+| API | FastAPI 0.165.0, Uvicorn 0.54.0 |
+| ORM / migrations | SQLAlchemy 2.1.9 async, Alembic 1.20.1 |
+| Database | PostgreSQL 15.20 in pinned Compose; SQLite for local journal/development paths |
+| Cache / rate limit | Redis 7.4.12 in pinned Compose; redis-py 8.2.0 |
+| Frontend | React 19.3.1, Vite 8.4.0, @vitejs/plugin-react 6.3.0 |
 | Frontend runtime | unprivileged Nginx 1.27 Alpine |
 | Infrastructure | Docker Compose, Kubernetes, Kustomize, Terraform |
 | Observability | Prometheus metrics, request IDs, audit logging, optional OpenTelemetry |
@@ -135,7 +135,8 @@ Provision runtime secrets outside Git before applying any environment. The place
 
 ## Documentation
 
-- [Architecture Blueprint — November 2026](docs/ARCHITECTURE_BLUEPRINT_2026-11.md)
+- [Canonical Architecture](docs/ARCHITECTURE.md)
+- [Historical Architecture Snapshot — November 2026](docs/ARCHITECTURE_BLUEPRINT_2026-11.md)
 - [Architecture Implementation Guidelines](docs/ARCHITECTURE_IMPLEMENTATION_GUIDELINES.md)
 - [Zero-Downtime Deployment and Runtime Configuration](docs/ZERO_DOWNTIME_DEPLOYMENT_2026-11.md)
 - [Configuration & Credentials Setup](CONFIGURATION_SETUP.md)
