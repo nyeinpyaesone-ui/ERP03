@@ -28,10 +28,9 @@ async def test_after_commit_observers_are_discarded_on_rollback_and_flushed_on_c
     """Only the outer transaction commit may publish durable observations."""
     rolled_back = Mock()
     with pytest.raises(RuntimeError, match="force rollback"):
-        async with SessionFactory() as session:
-            async with session.begin():
-                defer_until_commit(session.sync_session, rolled_back)
-                raise RuntimeError("force rollback")
+        async with SessionFactory() as session, session.begin():
+            defer_until_commit(session.sync_session, rolled_back)
+            raise RuntimeError("force rollback")
     rolled_back.assert_not_called()
 
     committed = Mock()
@@ -386,13 +385,12 @@ async def test_stale_recovery_retry_metric_is_discarded_on_rollback(monkeypatch)
     observer = Mock()
     monkeypatch.setattr("app.services.orchestration.record_operation_retry", observer)
     with pytest.raises(RuntimeError, match="rollback stale recovery"):
-        async with SessionFactory() as session:
-            async with session.begin():
-                recovered = await OperationService(
-                    session, worker_id="worker-b"
-                ).reconcile_stale(stale_after_seconds=300)
-                assert len(recovered) == 1
-                raise RuntimeError("rollback stale recovery")
+        async with SessionFactory() as session, session.begin():
+            recovered = await OperationService(session, worker_id="worker-b").reconcile_stale(
+                stale_after_seconds=300
+            )
+            assert len(recovered) == 1
+            raise RuntimeError("rollback stale recovery")
     observer.assert_not_called()
 
 

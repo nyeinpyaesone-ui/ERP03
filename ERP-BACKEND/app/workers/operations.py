@@ -144,8 +144,7 @@ async def reconcile_pos_sale(session: AsyncSession, operation: Operation) -> dic
     expected_invoice_total = subtotal - discount_total + tax_total
     paid_total = sum((payment.amount for payment in payments), start=Decimal("0.00"))
     line_totals_match = all(
-        item.line_total
-        == _round_money(item.unit_price * item.quantity - item.discount + item.tax)
+        item.line_total == _round_money(item.unit_price * item.quantity - item.discount + item.tax)
         for item in items
     )
     if (
