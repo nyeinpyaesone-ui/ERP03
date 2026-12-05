@@ -1,4 +1,8 @@
 fastapi==0.165.0
+# OpenTelemetry API 1.46.0 made get_logger optional arguments keyword-only,
+# breaking FastAPI 0.165.x telemetry middleware. 1.46.1 restores positional
+# compatibility upstream; keep the API pin explicit and regression-tested.
+opentelemetry-api==1.46.1
 redis==8.2.0
 uvicorn[standard]==0.54.0
 pydantic-settings==2.16.3
