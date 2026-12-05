@@ -130,6 +130,16 @@ python_cmd() {
   return 1
 }
 
+validate_venv_python() {
+  local venv_python="$VENV_DIR/bin/python"
+  [[ -x "$venv_python" ]] || die "Virtual environment Python not found at $venv_python. Recreate the environment with Python >= 3.12."
+  if ! "$venv_python" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)' 2>/dev/null; then
+    local detected
+    detected="$("$venv_python" --version 2>&1 || echo unavailable)"
+    die "Existing virtual environment uses $detected; Python >= 3.12 is required. Replace it by removing $VENV_DIR and rerunning setup.sh with Python >= 3.12."
+  fi
+}
+
 check_toolchain() {
   log "Toolchain check ($PLATFORM/$arch_lower via $PKG)"
   local py
@@ -233,6 +243,7 @@ auto_configure_all() {
     local py; py="$(python_cmd)"
     "$py" -m venv "$VENV_DIR"
   fi
+  validate_venv_python
   "$VENV_DIR/bin/pip" install --quiet --upgrade pip
   "$VENV_DIR/bin/pip" install --quiet -r "$BACKEND_DIR/requirements.txt"
   "$VENV_DIR/bin/pip" install --quiet -r "$BACKEND_DIR/dev-requirements.txt"
@@ -559,6 +570,7 @@ setup_backend() {
   if [[ ! -d "$VENV_DIR" ]]; then
     "$py" -m venv "$VENV_DIR"
   fi
+  validate_venv_python
   # shellcheck disable=SC1091
   source "$VENV_DIR/bin/activate"
   pip install --quiet --upgrade pip || pip install --quiet --upgrade pip
