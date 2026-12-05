@@ -1,4 +1,7 @@
 fastapi==0.165.0
+# FastAPI 0.165.x telemetry calls get_logger positionally; OTel API 1.46.0 made
+# version/provider keyword-only. Keep the compatible API until upstream fixes it.
+opentelemetry-api==1.45.2
 redis==8.2.0
 uvicorn[standard]==0.54.0
 pydantic-settings==2.16.3
