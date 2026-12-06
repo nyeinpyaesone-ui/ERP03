@@ -182,7 +182,9 @@ class KubernetesPreflightWorkflowTests(unittest.TestCase):
     def test_no_cluster_mutation_commands_are_present(self):
         commands = "\n".join(step.get("run", "") for step in self.steps)
         self.assertIsNone(
-            re.search(r"\bkubectl\s+(apply|create|patch|delete|exec|run|rollout|scale|set)\b", commands)
+            re.search(
+                r"\bkubectl\s+(apply|create|patch|delete|exec|run|rollout|scale|set)\b", commands
+            )
         )
 
     def test_production_gate_is_target_specific(self):
