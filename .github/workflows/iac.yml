@@ -8,9 +8,6 @@ on:
       - ".github/workflows/iac.yml"
   pull_request:
     branches: ["main"]
-    paths:
-      - "infra/**"
-      - ".github/workflows/iac.yml"
   workflow_dispatch:
 
 permissions:
