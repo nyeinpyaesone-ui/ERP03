@@ -40,11 +40,13 @@ class DockerPublishWorkflowTests(unittest.TestCase):
         self.assertEqual(set(events), {"schedule", "push", "pull_request"})
 
     def test_least_privilege_permissions_and_canonical_image(self):
-        self.assertEqual(self.job["permissions"], {
-            "contents": "read", "packages": "write", "id-token": "write"
-        })
+        self.assertEqual(
+            self.job["permissions"], {"contents": "read", "packages": "write", "id-token": "write"}
+        )
         self.assertEqual(self.workflow["env"]["REGISTRY"], "ghcr.io")
-        self.assertEqual(self.workflow["env"]["IMAGE_NAME"], "${{ github.repository_owner }}/erp03-backend")
+        self.assertEqual(
+            self.workflow["env"]["IMAGE_NAME"], "${{ github.repository_owner }}/erp03-backend"
+        )
         source = (ROOT / ".github/workflows/docker-publish.yml").read_text(encoding="utf-8")
         self.assertNotIn("D2_USER", source)
         self.assertNotIn("D2_PASS", source)
@@ -61,10 +63,14 @@ class DockerPublishWorkflowTests(unittest.TestCase):
         self.assertEqual(build["with"]["sbom"], "true")
 
     def test_publish_is_serialized_and_revision_is_recorded(self):
-        self.assertEqual(self.workflow["concurrency"]["group"], "backend-image-publish-${{ github.ref }}")
+        self.assertEqual(
+            self.workflow["concurrency"]["group"], "backend-image-publish-${{ github.ref }}"
+        )
         self.assertEqual(self.workflow["concurrency"]["cancel-in-progress"], "false")
         build = self.action("docker/build-push-action")
-        self.assertIn("org.opencontainers.image.revision=${{ github.sha }}", build["with"]["labels"])
+        self.assertIn(
+            "org.opencontainers.image.revision=${{ github.sha }}", build["with"]["labels"]
+        )
 
     def test_metadata_targets_the_backend_and_tags_by_sha(self):
         metadata = self.action("docker/metadata-action")
@@ -91,9 +97,13 @@ class DockerPublishWorkflowTests(unittest.TestCase):
 
     def test_current_buildx_and_cosign_versions_are_pinned(self):
         build = self.action("docker/build-push-action")
-        self.assertEqual(build["uses"], "docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc")
+        self.assertEqual(
+            build["uses"], "docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc"
+        )
         cosign = self.named("Install cosign")
-        self.assertEqual(cosign["uses"], "sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab")
+        self.assertEqual(
+            cosign["uses"], "sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab"
+        )
         self.assertEqual(cosign["with"]["cosign-release"], "v3.1.4")
 
     def test_every_action_is_pinned_to_a_full_commit_sha(self):
@@ -121,7 +131,10 @@ class RelatedWorkflowDependencyTests(unittest.TestCase):
                 if step.get("uses", "").startswith("docker/build-push-action@")
             )
         self.assertGreaterEqual(len(build_actions), 5)
-        self.assertEqual(set(build_actions), {"docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc"})
+        self.assertEqual(
+            set(build_actions),
+            {"docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc"},
+        )
 
     def test_codecov_v7_uses_the_current_files_input(self):
         workflow = load_workflow(".github/workflows/coverage.yml")
