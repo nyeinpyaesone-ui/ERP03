@@ -144,9 +144,7 @@ async def register(
                 )
             )
 
-        await session.execute(
-            user_roles.insert().values(user_id=user.id, role_id=owner_role.id)
-        )
+        await session.execute(user_roles.insert().values(user_id=user.id, role_id=owner_role.id))
 
         business_id = str(business.id)
         user_id = str(user.id)
