@@ -9,34 +9,16 @@ from app.db.base import GUID, Base, utcnow, uuid_pk
 user_roles = Table(
     "user_roles",
     Base.metadata,
-    Column(
-        "user_id",
-        GUID(),
-        ForeignKey("users.id", ondelete="CASCADE"),
-        primary_key=True,
-    ),
-    Column(
-        "role_id",
-        GUID(),
-        ForeignKey("roles.id", ondelete="CASCADE"),
-        primary_key=True,
-    ),
+    Column("user_id", GUID(), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+    Column("role_id", GUID(), ForeignKey("roles.id", ondelete="CASCADE"), primary_key=True),
 )
 
 role_permissions = Table(
     "role_permissions",
     Base.metadata,
+    Column("role_id", GUID(), ForeignKey("roles.id", ondelete="CASCADE"), primary_key=True),
     Column(
-        "role_id",
-        GUID(),
-        ForeignKey("roles.id", ondelete="CASCADE"),
-        primary_key=True,
-    ),
-    Column(
-        "permission_id",
-        GUID(),
-        ForeignKey("permissions.id", ondelete="CASCADE"),
-        primary_key=True,
+        "permission_id", GUID(), ForeignKey("permissions.id", ondelete="CASCADE"), primary_key=True
     ),
 )
 
@@ -114,6 +96,7 @@ class User(Base):
     __tablename__ = "users"
     __table_args__ = (
         UniqueConstraint("business_id", "email", name="uq_users_business_email"),
+        UniqueConstraint("supabase_user_id", name="uq_users_supabase_user_id"),
         Index("ix_users_business_active", "business_id", "active"),
     )
 
@@ -127,5 +110,6 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(320), nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     display_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    supabase_user_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     roles: Mapped[list[Role]] = relationship(secondary=user_roles)

@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     database_url: str = Field(default="sqlite+aiosqlite:////app/.local/erp03.sqlite3")
     database_path: str = "./.local/erp03.sqlite3"
 
+    # Supabase Auth is enabled when both values are configured.
+    supabase_url: str | None = None
+    supabase_publishable_key: str | None = None
+
     # --- Database pool (auto-tuned by environment) ---
     # Kubernetes HPA permits up to 10 API pods. Keep each process at <=6
     # connections (4 pooled + 2 overflow) to cap API demand at 60 and reserve
@@ -139,6 +143,10 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production_security(self) -> Settings:
+        if bool(self.supabase_url) != bool(self.supabase_publishable_key):
+            raise ValueError(
+                "SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY must be configured together"
+            )
         env = self.environment.lower()
         if env in {"production", "prod"}:
             secret = self.secret_key.get_secret_value()
