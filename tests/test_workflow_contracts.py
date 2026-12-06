@@ -1,4 +1,5 @@
 """Contract tests for ERP03's canonical GHCR backend publishing workflow."""
+
 import re
 import unittest
 from pathlib import Path
@@ -139,7 +140,9 @@ class RelatedWorkflowDependencyTests(unittest.TestCase):
     def test_codecov_v7_uses_the_current_files_input(self):
         workflow = load_workflow(".github/workflows/coverage.yml")
         uploads = [
-            step for job in workflow["jobs"].values() for step in job["steps"]
+            step
+            for job in workflow["jobs"].values()
+            for step in job["steps"]
             if step.get("uses", "").startswith("codecov/codecov-action@")
         ]
         self.assertEqual(len(uploads), 1)
