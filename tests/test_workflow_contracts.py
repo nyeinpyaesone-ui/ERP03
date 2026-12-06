@@ -39,9 +39,10 @@ class DockerPublishWorkflowTests(unittest.TestCase):
         self.assertEqual(set(events), {"schedule", "push", "pull_request"})
 
     def test_least_privilege_permissions_and_canonical_image(self):
-        self.assertEqual(self.job["permissions"], {
-            "contents": "read", "packages": "write", "id-token": "write"
-        })
+        self.assertEqual(
+            self.job["permissions"],
+            {"contents": "read", "packages": "write", "id-token": "write"},
+        )
         self.assertEqual(self.workflow["env"]["REGISTRY"], "ghcr.io")
         self.assertEqual(
             self.workflow["env"]["IMAGE_NAME"], "${{ github.repository_owner }}/erp03-backend"
@@ -131,7 +132,8 @@ class RelatedWorkflowDependencyTests(unittest.TestCase):
             )
         self.assertGreaterEqual(len(build_actions), 5)
         self.assertEqual(
-            set(build_actions), {"docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc"}
+            set(build_actions),
+            {"docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc"},
         )
 
     def test_codecov_v7_uses_the_current_files_input(self):
