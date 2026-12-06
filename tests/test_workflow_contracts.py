@@ -43,7 +43,9 @@ class DockerPublishWorkflowTests(unittest.TestCase):
             "contents": "read", "packages": "write", "id-token": "write"
         })
         self.assertEqual(self.workflow["env"]["REGISTRY"], "ghcr.io")
-        self.assertEqual(self.workflow["env"]["IMAGE_NAME"], "${{ github.repository_owner }}/erp03-backend")
+        self.assertEqual(
+            self.workflow["env"]["IMAGE_NAME"], "${{ github.repository_owner }}/erp03-backend"
+        )
         source = (ROOT / ".github/workflows/docker-publish.yml").read_text(encoding="utf-8")
         self.assertNotIn("D2_USER", source)
         self.assertNotIn("D2_PASS", source)
@@ -60,10 +62,14 @@ class DockerPublishWorkflowTests(unittest.TestCase):
         self.assertEqual(build["with"]["sbom"], "true")
 
     def test_publish_is_serialized_and_revision_is_recorded(self):
-        self.assertEqual(self.workflow["concurrency"]["group"], "backend-image-publish-${{ github.ref }}")
+        self.assertEqual(
+            self.workflow["concurrency"]["group"], "backend-image-publish-${{ github.ref }}"
+        )
         self.assertEqual(self.workflow["concurrency"]["cancel-in-progress"], "false")
         build = self.action("docker/build-push-action")
-        self.assertIn("org.opencontainers.image.revision=${{ github.sha }}", build["with"]["labels"])
+        self.assertIn(
+            "org.opencontainers.image.revision=${{ github.sha }}", build["with"]["labels"]
+        )
 
     def test_metadata_targets_the_backend_and_tags_by_sha(self):
         metadata = self.action("docker/metadata-action")
@@ -90,9 +96,13 @@ class DockerPublishWorkflowTests(unittest.TestCase):
 
     def test_current_buildx_and_cosign_versions_are_pinned(self):
         build = self.action("docker/build-push-action")
-        self.assertEqual(build["uses"], "docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc")
+        self.assertEqual(
+            build["uses"], "docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc"
+        )
         cosign = self.named("Install cosign")
-        self.assertEqual(cosign["uses"], "sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab")
+        self.assertEqual(
+            cosign["uses"], "sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab"
+        )
         self.assertEqual(cosign["with"]["cosign-release"], "v3.1.4")
 
     def test_every_action_is_pinned_to_a_full_commit_sha(self):
@@ -120,7 +130,9 @@ class RelatedWorkflowDependencyTests(unittest.TestCase):
                 if step.get("uses", "").startswith("docker/build-push-action@")
             )
         self.assertGreaterEqual(len(build_actions), 5)
-        self.assertEqual(set(build_actions), {"docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc"})
+        self.assertEqual(
+            set(build_actions), {"docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc"}
+        )
 
     def test_codecov_v7_uses_the_current_files_input(self):
         workflow = load_workflow(".github/workflows/coverage.yml")
@@ -129,7 +141,9 @@ class RelatedWorkflowDependencyTests(unittest.TestCase):
             if step.get("uses", "").startswith("codecov/codecov-action@")
         ]
         self.assertEqual(len(uploads), 1)
-        self.assertEqual(uploads[0]["uses"], "codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5")
+        self.assertEqual(
+            uploads[0]["uses"], "codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5"
+        )
         self.assertEqual(uploads[0]["with"]["files"], "ERP-BACKEND/coverage.xml")
         self.assertNotIn("file", uploads[0]["with"])
 
@@ -165,7 +179,9 @@ class KubernetesPreflightWorkflowTests(unittest.TestCase):
 
     def test_no_cluster_mutation_commands_are_present(self):
         commands = "\n".join(step.get("run", "") for step in self.steps)
-        self.assertIsNone(re.search(r"\bkubectl\s+(apply|create|patch|delete|exec|run|rollout|scale|set)\b", commands))
+        self.assertIsNone(
+            re.search(r"\bkubectl\s+(apply|create|patch|delete|exec|run|rollout|scale|set)\b", commands)
+        )
 
     def test_production_gate_is_target_specific(self):
         step = self.named("Render overlays and enforce the selected environment's image policy")
@@ -173,7 +189,9 @@ class KubernetesPreflightWorkflowTests(unittest.TestCase):
         self.assertIn('erp03-staging) target_environment="staging"', step["run"])
         self.assertIn('erp03) target_environment="production"', step["run"])
         self.assertIn('if [[ "$target_environment" == "production" ]]; then', step["run"])
-        self.assertIn("::warning::Staging base images still contain digest placeholders", step["run"])
+        self.assertIn(
+            "::warning::Staging base images still contain digest placeholders", step["run"]
+        )
 
     def test_action_references_are_pinned(self):
         for step in self.steps:
