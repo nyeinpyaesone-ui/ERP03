@@ -581,6 +581,7 @@ async def test_manual_pos_reconciliation_is_audited_and_side_effect_safe():
     assert len(payments) == 1
     assert len(movements) == 2
 
+
 @pytest.mark.asyncio
 async def test_register_endpoint_commits_business_owner_and_role_assignments():
     business_code = f"REG-{uuid4().hex[:8]}"
@@ -603,9 +604,7 @@ async def test_register_endpoint_commits_business_owner_and_role_assignments():
     result = response.json()
 
     async with SessionFactory() as session:
-        business = await session.scalar(
-            select(Business).where(Business.code == business_code)
-        )
+        business = await session.scalar(select(Business).where(Business.code == business_code))
         user = await session.scalar(select(User).where(User.email == email))
         assert business is not None
         assert user is not None
@@ -650,7 +649,5 @@ async def test_register_rolls_back_business_when_owner_creation_fails(monkeypatc
 
     assert response.status_code == 500
     async with SessionFactory() as session:
-        assert await session.scalar(
-            select(Business).where(Business.code == business_code)
-        ) is None
+        assert await session.scalar(select(Business).where(Business.code == business_code)) is None
         assert await session.scalar(select(User).where(User.email == email)) is None
