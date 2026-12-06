@@ -145,7 +145,9 @@ class RelatedWorkflowDependencyTests(unittest.TestCase):
             if step.get("uses", "").startswith("codecov/codecov-action@")
         ]
         self.assertEqual(len(uploads), 1)
-        self.assertEqual(uploads[0]["uses"], "codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5")
+        self.assertEqual(
+            uploads[0]["uses"], "codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5"
+        )
         self.assertEqual(uploads[0]["with"]["files"], "ERP-BACKEND/coverage.xml")
         self.assertNotIn("file", uploads[0]["with"])
 
@@ -181,7 +183,11 @@ class KubernetesPreflightWorkflowTests(unittest.TestCase):
 
     def test_no_cluster_mutation_commands_are_present(self):
         commands = "\n".join(step.get("run", "") for step in self.steps)
-        self.assertIsNone(re.search(r"\bkubectl\s+(apply|create|patch|delete|exec|run|rollout|scale|set)\b", commands))
+        self.assertIsNone(
+            re.search(
+                r"\bkubectl\s+(apply|create|patch|delete|exec|run|rollout|scale|set)\b", commands
+            )
+        )
 
     def test_production_gate_is_target_specific(self):
         step = self.named("Render overlays and enforce the selected environment's image policy")
@@ -189,7 +195,9 @@ class KubernetesPreflightWorkflowTests(unittest.TestCase):
         self.assertIn('erp03-staging) target_environment="staging"', step["run"])
         self.assertIn('erp03) target_environment="production"', step["run"])
         self.assertIn('if [[ "$target_environment" == "production" ]]; then', step["run"])
-        self.assertIn("::warning::Staging base images still contain digest placeholders", step["run"])
+        self.assertIn(
+            "::warning::Staging base images still contain digest placeholders", step["run"]
+        )
 
     def test_action_references_are_pinned(self):
         for step in self.steps:
