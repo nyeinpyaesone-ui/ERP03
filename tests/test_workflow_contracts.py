@@ -92,7 +92,7 @@ class DockerPublishWorkflowTests(unittest.TestCase):
         build = self.action("docker/build-push-action")
         self.assertEqual(build["uses"], "docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc")
         cosign = self.named("Install cosign")
-        self.assertEqual(cosign["uses"], "sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532")
+        self.assertEqual(cosign["uses"], "sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab")
         self.assertEqual(cosign["with"]["cosign-release"], "v3.1.4")
 
     def test_every_action_is_pinned_to_a_full_commit_sha(self):
