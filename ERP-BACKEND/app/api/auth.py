@@ -67,32 +67,26 @@ async def register(
     payload: RegisterRequest,
     session: AsyncSession = Depends(get_db_session),
 ) -> RegisterResponse:
-    """Register a new business and admin user.
-
-    Creates a business, an owner user, assigns the Owner role with default
-    permissions, and returns a JWT access token. This is a self-service
-    onboarding endpoint — no prior authentication required.
-    """
-    # Check if business already exists
-    existing_business = await session.scalar(
-        select(Business).where(Business.code == payload.business_code.strip())
-    )
-    if existing_business:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Business code already exists",
-        )
-
-    # Check if user email already exists
-    existing_user = await session.scalar(select(User).where(User.email == payload.email.lower()))
-    if existing_user:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Email already registered",
-        )
-
+    """Register a business and its owner in one atomic transaction."""
     async with session.begin():
-        # Create business
+        existing_business = await session.scalar(
+            select(Business).where(Business.code == payload.business_code.strip())
+        )
+        if existing_business:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Business code already exists",
+            )
+
+        existing_user = await session.scalar(
+            select(User).where(User.email == payload.email.lower())
+        )
+        if existing_user:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Email already registered",
+            )
+
         business = Business(
             id=uuid4(),
             name=payload.business_name or payload.business_code,
@@ -105,7 +99,6 @@ async def register(
         session.add(business)
         await session.flush()
 
-        # Create owner user
         user = User(
             id=uuid4(),
             business_id=business.id,
@@ -117,7 +110,6 @@ async def register(
         session.add(user)
         await session.flush()
 
-        # Ensure permissions exist
         perm_codes = {
             "sales.create",
             "products.manage",
@@ -128,29 +120,23 @@ async def register(
         permissions = (
             await session.scalars(select(Permission).where(Permission.code.in_(perm_codes)))
         ).all()
-        perm_by_code = {p.code: p for p in permissions}
+        perm_by_code = {permission.code: permission for permission in permissions}
 
-        missing = [c for c in perm_codes if c not in perm_by_code]
+        missing = perm_codes - perm_by_code.keys()
         if missing:
-            for code in missing:
+            for code in sorted(missing):
                 session.add(Permission(id=uuid4(), code=code, description=f"{code} permission"))
             await session.flush()
             permissions = (
                 await session.scalars(select(Permission).where(Permission.code.in_(perm_codes)))
             ).all()
-            perm_by_code = {p.code: p for p in permissions}
+            perm_by_code = {permission.code: permission for permission in permissions}
 
-        # Create Owner role
-        owner_role = Role(
-            id=uuid4(),
-            business_id=business.id,
-            name="Owner",
-        )
+        owner_role = Role(id=uuid4(), business_id=business.id, name="Owner")
         session.add(owner_role)
         await session.flush()
 
-        # Assign permissions to Owner role
-        for code in perm_codes:
+        for code in sorted(perm_codes):
             await session.execute(
                 role_permissions.insert().values(
                     role_id=owner_role.id,
@@ -158,16 +144,13 @@ async def register(
                 )
             )
 
-        # Assign Owner role to user
-        await session.execute(
-            user_roles.insert().values(
-                user_id=user.id,
-                role_id=owner_role.id,
-            )
-        )
+        await session.execute(user_roles.insert().values(user_id=user.id, role_id=owner_role.id))
+
+        business_id = str(business.id)
+        user_id = str(user.id)
 
     return RegisterResponse(
-        business_id=str(business.id),
-        user_id=str(user.id),
+        business_id=business_id,
+        user_id=user_id,
         message="Registration successful",
     )
