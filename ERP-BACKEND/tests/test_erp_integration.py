@@ -6,13 +6,13 @@ from uuid import uuid4
 import app.models  # noqa: F401  (ensures all mappers are configured)
 import httpx
 import pytest
-from app.core.errors import PaymentError
 from app.api import auth as auth_api
+from app.core.errors import PaymentError
 from app.db.session import SessionFactory
 from app.main import app
 from app.models.audit import AuditLog
 from app.models.erp import Invoice, Payment, Product, StockBalance, StockMovement, Warehouse
-from app.models.identity import Business, Branch, Role, User, user_roles
+from app.models.identity import Branch, Business, Role, User, user_roles
 from app.models.operations import Operation, OperationState
 from app.services import sales as sales_service
 from app.services.bootstrap import bootstrap_business
