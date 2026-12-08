@@ -16,9 +16,7 @@ depends_on: str | Sequence[str] | None = None
 def upgrade() -> None:
     op.add_column("users", sa.Column("supabase_user_id", GUID(), nullable=True))
     with op.batch_alter_table("users") as batch_op:
-        batch_op.create_unique_constraint(
-            "uq_users_supabase_user_id", ["supabase_user_id"]
-        )
+        batch_op.create_unique_constraint("uq_users_supabase_user_id", ["supabase_user_id"])
 
 
 def downgrade() -> None:
