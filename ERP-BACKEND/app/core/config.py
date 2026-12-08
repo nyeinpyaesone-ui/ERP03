@@ -88,6 +88,7 @@ class Settings(BaseSettings):
     webhook_timeout: int = Field(default=30, ge=1, le=300)
 
     # --- Observability ---
+    metrics_bearer_token_file: str | None = Field(default=None)
     otel_enabled: bool = Field(default=False)
     otel_exporter_otlp_endpoint: str | None = Field(default=None)
 

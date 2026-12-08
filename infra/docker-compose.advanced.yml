@@ -1,4 +1,20 @@
 services:
+  # The observability profile supplies a dedicated, file-backed scrape token
+  # to both the backend and Prometheus. The default root Compose stack remains
+  # usable without this optional secret.
+  backend:
+    profiles: ["full", "observability"]
+    environment:
+      METRICS_BEARER_TOKEN_FILE: /run/secrets/metrics_bearer_token
+    secrets:
+      - metrics_bearer_token
+
+  postgres:
+    profiles: ["full", "observability"]
+
+  redis:
+    profiles: ["full", "observability"]
+
   otel-collector:
     image: otel/opentelemetry-collector:0.102.0
     profiles: ["full", "observability"]
@@ -22,6 +38,8 @@ services:
     volumes:
       - ./infra/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./infra/prometheus-rules.yml:/etc/prometheus/prometheus-rules.yml:ro
+    secrets:
+      - metrics_bearer_token
     ports:
       - "9090:9090"
     restart: unless-stopped
@@ -42,6 +60,8 @@ services:
       - "3001:3000"
     volumes:
       - grafana_data:/var/lib/grafana
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
     restart: unless-stopped
     deploy:
       resources:
@@ -49,6 +69,10 @@ services:
           memory: 256M
         reservations:
           memory: 128M
+
+secrets:
+  metrics_bearer_token:
+    file: ${ERP03_METRICS_TOKEN_FILE:-./secrets/metrics_bearer_token.txt}
 
 volumes:
   grafana_data:
