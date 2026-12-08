@@ -45,8 +45,13 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          cosign sign --help | grep -q -- '--registry-referrers-mode'
-          cosign verify --help | grep -q -- '--registry-referrers-mode'
+          echo "### Cosign v3.1.4 sign options" >> "$GITHUB_STEP_SUMMARY"
+          cosign sign --help | tee /tmp/cosign-sign-help.txt
+          echo "### Cosign v3.1.4 verify options" >> "$GITHUB_STEP_SUMMARY"
+          cosign verify --help | tee /tmp/cosign-verify-help.txt
+          echo "### Cosign global options" >> "$GITHUB_STEP_SUMMARY"
+          cosign --help | tee /tmp/cosign-global-help.txt
+          cat /tmp/cosign-sign-help.txt /tmp/cosign-verify-help.txt /tmp/cosign-global-help.txt >> "$GITHUB_STEP_SUMMARY"
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130
@@ -228,7 +233,7 @@ jobs:
         env:
           IMAGE_REF: docker.io/${{ env.DOCKERHUB_USERNAME }}/erp03-backend
           DIGEST: ${{ steps.build-and-push.outputs.digest }}
-        run: cosign sign --registry-referrers-mode=legacy --yes "$IMAGE_REF@$DIGEST"
+        run: cosign sign --yes "$IMAGE_REF@$DIGEST"
 
       - name: Verify Docker Hub backend signature
         if: env.DOCKERHUB_ENABLED == 'true'
