@@ -244,7 +244,6 @@ jobs:
         run: |
           set -Eeuo pipefail
           cosign verify \
-            --registry-referrers-mode=legacy \
             --certificate-identity "$CERTIFICATE_IDENTITY" \
             --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
             "$IMAGE_REF@$DIGEST"
