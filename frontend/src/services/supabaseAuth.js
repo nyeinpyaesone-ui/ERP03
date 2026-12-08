@@ -7,7 +7,7 @@ export const isSupabaseConfigured = Boolean(SUPABASE_URL && SUPABASE_KEY);
 
 export function getActiveAuthProvider() {
   try {
-    return sessionStorage.getItem(ACTIVE_PROVIDER_KEY);
+    return globalThis.sessionStorage.getItem(ACTIVE_PROVIDER_KEY);
   } catch {
     return null;
   }
@@ -15,7 +15,7 @@ export function getActiveAuthProvider() {
 
 export function selectSupabaseProvider() {
   try {
-    sessionStorage.setItem(ACTIVE_PROVIDER_KEY, 'supabase');
+    globalThis.sessionStorage.setItem(ACTIVE_PROVIDER_KEY, 'supabase');
   } catch {
     // The session store remains the fallback provider marker.
   }
@@ -23,7 +23,7 @@ export function selectSupabaseProvider() {
 
 export function selectErpProvider() {
   try {
-    sessionStorage.setItem(ACTIVE_PROVIDER_KEY, 'erp');
+    globalThis.sessionStorage.setItem(ACTIVE_PROVIDER_KEY, 'erp');
   } catch {
     // ERP credentials remain usable when tab storage is unavailable.
   }
@@ -31,7 +31,7 @@ export function selectErpProvider() {
 
 export function clearActiveAuthProvider() {
   try {
-    sessionStorage.removeItem(ACTIVE_PROVIDER_KEY);
+    globalThis.sessionStorage.removeItem(ACTIVE_PROVIDER_KEY);
   } catch {
     // Storage may be unavailable in privacy-restricted browser contexts.
   }
@@ -74,7 +74,7 @@ export async function signInWithSupabase(email, password) {
 
 export function saveSupabaseSession(session) {
   try {
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    globalThis.sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
   } catch {
     throw new Error('This browser cannot store the Supabase session for this tab.');
   }
@@ -82,7 +82,7 @@ export function saveSupabaseSession(session) {
 
 export function clearSupabaseSession() {
   try {
-    sessionStorage.removeItem(SESSION_KEY);
+    globalThis.sessionStorage.removeItem(SESSION_KEY);
   } catch {
     // Storage may be unavailable in privacy-restricted browser contexts.
   }
@@ -90,7 +90,7 @@ export function clearSupabaseSession() {
 
 function readStoredSession() {
   try {
-    const raw = sessionStorage.getItem(SESSION_KEY);
+    const raw = globalThis.sessionStorage.getItem(SESSION_KEY);
     return { raw, session: raw ? JSON.parse(raw) : null };
   } catch {
     clearSupabaseSession();
@@ -146,7 +146,7 @@ export async function signOutSupabase(accessToken) {
     await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/auth/v1/logout`, {
       method: 'POST',
       headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${accessToken}` },
-      signal: AbortSignal.timeout(2500),
+      signal: globalThis.AbortSignal.timeout(2500),
       keepalive: true,
     });
   } catch {
