@@ -124,7 +124,7 @@ docker compose --env-file .env.compose \
   --profile observability up -d --build
 ```
 
-Prometheus is available on port 9090 and Grafana on port 3001. The dashboard and Prometheus data source are provisioned from `infra/grafana/`. Prometheus evaluates the checked-in alert rules; notification delivery is not configured until an Alertmanager receiver is deliberately provisioned. The OTel collector uses a local debug exporter only; no external trace backend is configured.
+Prometheus is available on localhost:9090 and Grafana on localhost:3001. Collector ports are also bound to loopback only. The dashboard and Prometheus data source are provisioned from `infra/grafana/`. Prometheus evaluates the checked-in alert rules; notification delivery is not configured until an Alertmanager receiver is deliberately provisioned. The OTel collector uses a local debug exporter only; no external trace backend is configured.
 
 ## CI, container publishing and staging deployment
 
