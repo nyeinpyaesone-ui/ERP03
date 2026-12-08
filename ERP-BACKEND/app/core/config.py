@@ -171,11 +171,7 @@ class Settings(BaseSettings):
                 and no_credentials_or_path
                 and env not in {"production", "prod"}
             )
-            is_secure_https = (
-                parsed.scheme == "https"
-                and bool(host)
-                and no_credentials_or_path
-            )
+            is_secure_https = parsed.scheme == "https" and bool(host) and no_credentials_or_path
             if not (is_loopback_http or is_secure_https):
                 raise ValueError(
                     "SUPABASE_URL must use HTTPS, except for localhost/127.0.0.1 "
