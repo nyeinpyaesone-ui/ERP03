@@ -46,7 +46,7 @@ def test_request_id_is_replaced_when_too_long(client):
 
 @pytest.mark.parametrize(
     "invalid_request_id",
-    [None, "", "contains spaces", "x" * 129, "bad\\r\\nheader", "ümlaut"],
+    [None, "", "contains spaces", "x" * 129, "bad\r\nheader", "ümlaut"],
 )
 def test_invalid_request_ids_are_regenerated(invalid_request_id):
     generated_request_id = _validated_request_id(invalid_request_id)
