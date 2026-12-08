@@ -62,16 +62,12 @@ def test_metrics_accepts_dedicated_scrape_token(client, monkeypatch, tmp_path):
     token_file.write_text("prometheus-test-token\n", encoding="utf-8")
     monkeypatch.setattr(settings, "metrics_bearer_token_file", str(token_file))
 
-    response = client.get(
-        "/metrics", headers={"Authorization": "Bearer prometheus-test-token"}
-    )
+    response = client.get("/metrics", headers={"Authorization": "Bearer prometheus-test-token"})
 
     assert response.status_code == 200
 
 
-def test_metrics_rejects_erp_jwt_when_scrape_token_is_configured(
-    client, monkeypatch, tmp_path
-):
+def test_metrics_rejects_erp_jwt_when_scrape_token_is_configured(client, monkeypatch, tmp_path):
     token_file = tmp_path / "metrics-token.txt"
     token_file.write_text("prometheus-test-token\n", encoding="utf-8")
     monkeypatch.setattr(settings, "metrics_bearer_token_file", str(token_file))
@@ -89,9 +85,7 @@ def test_metrics_rejects_erp_jwt_when_scrape_token_is_configured(
 
 
 def test_metrics_fails_closed_when_scrape_token_file_is_missing(client, monkeypatch, tmp_path):
-    monkeypatch.setattr(
-        settings, "metrics_bearer_token_file", str(tmp_path / "missing-token.txt")
-    )
+    monkeypatch.setattr(settings, "metrics_bearer_token_file", str(tmp_path / "missing-token.txt"))
 
     response = client.get("/metrics", headers={"Authorization": "Bearer arbitrary-token"})
 
