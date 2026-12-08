@@ -13,6 +13,7 @@ Production hardening:
 """
 
 import logging
+import re
 import time
 from contextlib import asynccontextmanager
 from typing import Any
@@ -41,6 +42,15 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s %(name)s %(message)s",
 )
 logger = logging.getLogger("erp03")
+
+_REQUEST_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
+
+
+def _validated_request_id(value: str | None) -> str:
+    """Accept bounded, log-safe request IDs; replace malformed values."""
+    if value is not None and _REQUEST_ID_PATTERN.fullmatch(value):
+        return value
+    return uuid4().hex
 
 
 class RedisRateLimitMiddleware:
@@ -243,7 +253,9 @@ async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
     the HTTP error is still returned. When available and confident,
     ``Retry-After`` is derived from the classification (code-owned decision).
     """
-    request_id = request.headers.get("X-Request-ID") or uuid4().hex
+    request_id = getattr(request.state, "request_id", None) or _validated_request_id(
+        request.headers.get("X-Request-ID")
+    )
     headers = {"X-Request-ID": request_id}
 
     classification = None
@@ -322,7 +334,7 @@ app.add_middleware(AuditMiddleware)
 
 @app.middleware("http")
 async def request_context(request: Request, call_next):
-    request_id = request.headers.get("X-Request-ID") or uuid4().hex
+    request_id = _validated_request_id(request.headers.get("X-Request-ID"))
     request.state.request_id = request_id
     started = time.perf_counter()
     try:
