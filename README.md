@@ -107,6 +107,25 @@ The application remains a modular monolith. Add queues or independently deployed
 
 Redis is intentionally not part of the readiness probe while its current rate-limiter integration can fail open. The backend now bounds each Redis client pool with `REDIS_MAX_CONNECTIONS` (default 50), uses explicit 2-second connect/operation timeouts and a 30-second health check, and closes the pool during graceful shutdown. Redis degradation must be monitored and alerted separately.
 
+## Local observability profile
+
+The optional Prometheus/Grafana profile scrapes the backend through a dedicated bearer token mounted read-only into both containers. It does not reuse an ERP user JWT.
+
+```bash
+# Create a local-only scrape token; never commit this file.
+openssl rand -hex 32 > secrets/metrics_bearer_token.txt
+chmod 600 secrets/metrics_bearer_token.txt
+
+cp .env.compose.example .env.compose
+# Set strong local values in .env.compose, then start the stack:
+docker compose --env-file .env.compose \
+  -f docker-compose.yml \
+  -f infra/docker-compose.advanced.yml \
+  --profile observability up -d --build
+```
+
+Prometheus is available on localhost:9090 and Grafana on localhost:3001. Collector ports are also bound to loopback only. The dashboard and Prometheus data source are provisioned from `infra/grafana/`. Prometheus evaluates the checked-in alert rules; notification delivery is not configured until an Alertmanager receiver is deliberately provisioned. The OTel collector uses a local debug exporter only; no external trace backend is configured.
+
 ## CI, container publishing and staging deployment
 
 - Backend image: `ghcr.io/nyeinpyaesone-ui/erp03-backend`

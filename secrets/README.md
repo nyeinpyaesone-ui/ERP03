@@ -125,3 +125,21 @@ Regenerate using the script or create manually as shown above.
 ### Docker Cannot Read Secrets
 
 Verify the secrets are properly referenced in `compose.production.yml` and the files exist.
+
+
+## Dedicated Prometheus scrape token
+
+The optional local observability profile uses a separate token for Prometheus to scrape
+the protected backend `/metrics` endpoint. Do not reuse an ERP user JWT or database
+credential.
+
+Create the token on the operator workstation or secret-management host:
+
+```bash
+openssl rand -hex 32 > secrets/metrics_bearer_token.txt
+chmod 600 secrets/metrics_bearer_token.txt
+```
+
+Set `ERP03_METRICS_TOKEN_FILE` in the Compose environment file if the token is stored
+at a different path. The Compose profile mounts the same read-only file into the backend
+and Prometheus containers. The token is not stored in Git.

@@ -15,19 +15,20 @@ processors:
     limit_percentage: 75
     spike_limit_percentage: 95
 
+# No external trace/metrics backend is configured in this repository yet.
+# Use the debug exporter locally rather than sending telemetry back to this
+# collector's own OTLP receiver.
 exporters:
-  otlp:
-    endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://otel-collector:4317}
-  logging:
-    loglevel: debug
+  debug:
+    verbosity: basic
 
 service:
   pipelines:
     traces:
       receivers: [otlp]
       processors: [memory_limiter, batch]
-      exporters: [otlp, logging]
+      exporters: [debug]
     metrics:
       receivers: [otlp]
       processors: [memory_limiter, batch]
-      exporters: [otlp, logging]
+      exporters: [debug]
