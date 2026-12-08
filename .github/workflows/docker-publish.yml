@@ -40,18 +40,12 @@ jobs:
         with:
           cosign-release: 'v3.1.4'
 
-      - name: Validate Cosign registry-referrers CLI support
+      - name: Validate Cosign legacy-registry media-type support
         if: github.event_name == 'pull_request'
         shell: bash
         run: |
           set -Eeuo pipefail
-          echo "### Cosign v3.1.4 sign options" >> "$GITHUB_STEP_SUMMARY"
-          cosign sign --help | tee /tmp/cosign-sign-help.txt
-          echo "### Cosign v3.1.4 verify options" >> "$GITHUB_STEP_SUMMARY"
-          cosign verify --help | tee /tmp/cosign-verify-help.txt
-          echo "### Cosign global options" >> "$GITHUB_STEP_SUMMARY"
-          cosign --help | tee /tmp/cosign-global-help.txt
-          cat /tmp/cosign-sign-help.txt /tmp/cosign-verify-help.txt /tmp/cosign-global-help.txt >> "$GITHUB_STEP_SUMMARY"
+          cosign sign --help | grep -q 'COSIGN_DOCKER_MEDIA_TYPES=1'
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130
@@ -231,6 +225,7 @@ jobs:
       - name: Sign Docker Hub backend
         if: env.DOCKERHUB_ENABLED == 'true'
         env:
+          COSIGN_DOCKER_MEDIA_TYPES: "1"
           IMAGE_REF: docker.io/${{ env.DOCKERHUB_USERNAME }}/erp03-backend
           DIGEST: ${{ steps.build-and-push.outputs.digest }}
         run: cosign sign --yes "$IMAGE_REF@$DIGEST"
@@ -238,6 +233,7 @@ jobs:
       - name: Verify Docker Hub backend signature
         if: env.DOCKERHUB_ENABLED == 'true'
         env:
+          COSIGN_DOCKER_MEDIA_TYPES: "1"
           IMAGE_REF: docker.io/${{ env.DOCKERHUB_USERNAME }}/erp03-backend
           DIGEST: ${{ steps.build-and-push.outputs.digest }}
           CERTIFICATE_IDENTITY: https://github.com/${{ github.repository }}/.github/workflows/docker-publish.yml@${{ github.ref }}
