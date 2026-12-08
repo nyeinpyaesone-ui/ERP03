@@ -10,7 +10,6 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 
 from app.core.config import settings
-from app.db.session import SessionFactory
 from app.models.identity import Business, User
 
 password_hasher = PasswordHasher()
@@ -120,6 +119,9 @@ async def current_claims(
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid Supabase identity"
             ) from exc
+        # Import lazily: db.session imports metrics, which imports decode_access_token.
+        from app.db.session import SessionFactory
+
         async with SessionFactory() as session:
             user = await session.scalar(
                 select(User)

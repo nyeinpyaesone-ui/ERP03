@@ -16,7 +16,6 @@ from app.core.security import (
 )
 from app.db.session import get_db_session
 from app.models.identity import Business, Permission, Role, User, role_permissions, user_roles
-from app.services.supabase_identity import link_supabase_identity as link_identity
 from app.schemas.auth import (
     AuthenticatedUser,
     LoginRequest,
@@ -24,6 +23,7 @@ from app.schemas.auth import (
     RegisterRequest,
     RegisterResponse,
 )
+from app.services.supabase_identity import link_supabase_identity as link_identity
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 

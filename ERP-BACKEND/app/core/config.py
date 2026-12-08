@@ -151,7 +151,9 @@ class Settings(BaseSettings):
             and self.supabase_publishable_key.get_secret_value().strip()
         )
         if has_supabase_url != has_supabase_key:
-            raise ValueError("SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY must be configured together")
+            raise ValueError(
+                "SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY must be configured together"
+            )
         if has_supabase_url:
             parsed = urlsplit(self.supabase_url or "")
             host = parsed.hostname
@@ -161,7 +163,7 @@ class Settings(BaseSettings):
                 and parsed.path in {"", "/"}
                 and not parsed.query
                 and not parsed.fragment
-                and not any(character.isspace() for character in self.supabase_url)
+                and not any(character.isspace() for character in (self.supabase_url or ""))
             )
             is_loopback_http = (
                 parsed.scheme == "http"
