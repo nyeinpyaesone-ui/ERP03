@@ -1,13 +1,19 @@
 """Authentication endpoints: credential exchange, registration, and current-principal lookup."""
 
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import Claims
-from app.core.security import create_access_token, hash_password, verify_password
+from app.core.security import (
+    create_access_token,
+    hash_password,
+    verify_password,
+    verify_supabase_access_token,
+)
 from app.db.session import get_db_session
 from app.models.identity import Business, Permission, Role, User, role_permissions, user_roles
 from app.schemas.auth import (
@@ -17,8 +23,13 @@ from app.schemas.auth import (
     RegisterRequest,
     RegisterResponse,
 )
+from app.services.supabase_identity import link_supabase_identity as link_identity
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
+
+
+class SupabaseLinkRequest(BaseModel):
+    access_token: str = Field(min_length=32, max_length=8192)
 
 
 @router.post("/login", response_model=LoginResponse)
@@ -60,6 +71,52 @@ async def login(
 async def me(claims: Claims) -> dict:
     """Return the verified JWT claims for the current principal."""
     return claims
+
+
+@router.post("/supabase/link")
+async def link_supabase_identity(
+    payload: SupabaseLinkRequest,
+    claims: Claims,
+    session: AsyncSession = Depends(get_db_session),
+) -> dict[str, str]:
+    """Link a verified Supabase subject to the currently authenticated ERP user."""
+    if claims.get("auth_provider") == "supabase":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Sign in with existing ERP03 credentials before linking Supabase",
+        )
+    try:
+        erp_user_id = UUID(claims["sub"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid ERP identity"
+        ) from exc
+
+    erp_user = await session.scalar(
+        select(User)
+        .join(Business, Business.id == User.business_id)
+        .where(
+            User.id == erp_user_id,
+            User.active.is_(True),
+            Business.active.is_(True),
+        )
+    )
+    if erp_user is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="ERP user is inactive")
+
+    identity = await verify_supabase_access_token(payload.access_token)
+    try:
+        supabase_user_id = UUID(identity["id"])
+        supabase_email = identity["email"]
+        if not isinstance(supabase_email, str):
+            raise TypeError("Supabase email must be a string")
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid Supabase identity"
+        ) from exc
+
+    await link_identity(session, erp_user, supabase_user_id, supabase_email)
+    return {"status": "linked", "user_id": str(erp_user.id)}
 
 
 @router.post("/register", response_model=RegisterResponse)

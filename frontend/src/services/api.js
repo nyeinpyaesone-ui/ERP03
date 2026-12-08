@@ -4,6 +4,12 @@
  */
 
 import { readAuthToken } from './token-storage.js';
+import {
+  getActiveAuthProvider,
+  getSupabaseAccessToken,
+  hasSupabaseSession,
+  selectSupabaseProvider,
+} from './supabaseAuth.js';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
 
@@ -17,15 +23,33 @@ class ApiError extends Error {
 }
 
 async function request(path, options = {}) {
-  const token = readAuthToken();
+  const { authToken, preferErpToken = false, ...fetchOptions } = options;
+  let token = authToken || null;
+
+  if (!token && !preferErpToken) {
+    const activeProvider = getActiveAuthProvider();
+    const useSupabase = activeProvider === 'supabase'
+      || (!activeProvider && hasSupabaseSession());
+
+    if (useSupabase) {
+      // Never silently fall back to another identity when Supabase refresh fails.
+      if (activeProvider !== 'supabase') selectSupabaseProvider();
+      token = await getSupabaseAccessToken();
+    } else {
+      token = readAuthToken();
+    }
+  } else if (!token && preferErpToken) {
+    token = readAuthToken();
+  }
+
   const headers = {
     'Content-Type': 'application/json',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...options.headers,
+    ...fetchOptions.headers,
   };
 
   const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
+    ...fetchOptions,
     headers,
   });
 
@@ -50,9 +74,14 @@ async function request(path, options = {}) {
 
 export const api = {
   // Auth
-  login: (payload) => request('/auth/login', { method: 'POST', body: JSON.stringify(payload) }),
-  register: (payload) => request('/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
-  me: () => request('/auth/me'),
+  login: (payload) => request('/auth/login', { method: 'POST', preferErpToken: true, body: JSON.stringify(payload) }),
+  register: (payload) => request('/auth/register', { method: 'POST', preferErpToken: true, body: JSON.stringify(payload) }),
+  me: (options = {}) => request('/auth/me', options),
+  linkSupabase: (accessToken) => request('/auth/supabase/link', {
+    method: 'POST',
+    preferErpToken: true,
+    body: JSON.stringify({ access_token: accessToken }),
+  }),
 
   // Business
   createBusiness: (payload) => request('/businesses', { method: 'POST', body: JSON.stringify(payload) }),

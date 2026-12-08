@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from functools import lru_cache
 from typing import Any
+from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -94,6 +95,10 @@ class Settings(BaseSettings):
     # --- Debug ---
     debug: bool = Field(default=False)
 
+    # Optional Supabase Auth bridge; only the public publishable key is accepted.
+    supabase_url: str | None = Field(default=None)
+    supabase_publishable_key: SecretStr | None = Field(default=None)
+
     @field_validator("typesafe_api_key", mode="before")
     @classmethod
     def _parse_typesafe_api_key(cls, value: Any) -> Any:
@@ -140,6 +145,38 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_production_security(self) -> Settings:
         env = self.environment.lower()
+        has_supabase_url = bool(self.supabase_url and self.supabase_url.strip())
+        has_supabase_key = bool(
+            self.supabase_publishable_key
+            and self.supabase_publishable_key.get_secret_value().strip()
+        )
+        if has_supabase_url != has_supabase_key:
+            raise ValueError(
+                "SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY must be configured together"
+            )
+        if has_supabase_url:
+            parsed = urlsplit(self.supabase_url or "")
+            host = parsed.hostname
+            no_credentials_or_path = (
+                parsed.username is None
+                and parsed.password is None
+                and parsed.path in {"", "/"}
+                and not parsed.query
+                and not parsed.fragment
+                and not any(character.isspace() for character in (self.supabase_url or ""))
+            )
+            is_loopback_http = (
+                parsed.scheme == "http"
+                and host in {"localhost", "127.0.0.1"}
+                and no_credentials_or_path
+                and env not in {"production", "prod"}
+            )
+            is_secure_https = parsed.scheme == "https" and bool(host) and no_credentials_or_path
+            if not (is_loopback_http or is_secure_https):
+                raise ValueError(
+                    "SUPABASE_URL must use HTTPS, except for localhost/127.0.0.1 "
+                    "in non-production environments"
+                )
         if env in {"production", "prod"}:
             secret = self.secret_key.get_secret_value()
             if (
@@ -193,6 +230,15 @@ class Settings(BaseSettings):
     @property
     def redis_url_parsed(self) -> str | None:
         return self.redis_url
+
+    @property
+    def supabase_auth_enabled(self) -> bool:
+        return bool(
+            self.supabase_url
+            and self.supabase_url.strip()
+            and self.supabase_publishable_key
+            and self.supabase_publishable_key.get_secret_value().strip()
+        )
 
 
 @lru_cache(maxsize=1)

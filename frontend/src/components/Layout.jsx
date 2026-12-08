@@ -11,6 +11,7 @@ export default function Layout() {
     { name: 'Products', href: '/products', icon: 'package' },
     { name: 'Customers', href: '/customers', icon: 'users' },
     { name: 'Inventory', href: '/inventory', icon: 'box' },
+    { name: 'Authentication', href: '/settings/authentication', icon: 'shield-check' },
   ];
 
   return (
