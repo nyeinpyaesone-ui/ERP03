@@ -107,7 +107,7 @@ jobs:
         env:
           IMAGE_REF: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           DIGEST: ${{ steps.build-and-push.outputs.digest }}
-        run: cosign sign --registry-referrers-mode=legacy --yes "$IMAGE_REF@$DIGEST"
+        run: cosign sign --yes "$IMAGE_REF@$DIGEST"
 
       - name: Verify keyless image signature
         if: github.event_name != 'pull_request'
@@ -228,7 +228,7 @@ jobs:
         env:
           IMAGE_REF: docker.io/${{ env.DOCKERHUB_USERNAME }}/erp03-backend
           DIGEST: ${{ steps.build-and-push.outputs.digest }}
-        run: cosign sign --yes "$IMAGE_REF@$DIGEST"
+        run: cosign sign --registry-referrers-mode=legacy --yes "$IMAGE_REF@$DIGEST"
 
       - name: Verify Docker Hub backend signature
         if: env.DOCKERHUB_ENABLED == 'true'
