@@ -2,7 +2,7 @@ from uuid import UUID
 
 import pytest
 from app.core.security import create_access_token
-from app.main import app
+from app.main import _validated_request_id, app
 from fastapi.testclient import TestClient
 
 
@@ -22,6 +22,37 @@ def test_healthz(client):
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
     assert response.headers["X-Request-ID"]
+
+
+def test_request_id_is_preserved_when_valid(client):
+    request_id = "trace-2026.12:abc_1"
+    response = client.get("/api/v1/healthz", headers={"X-Request-ID": request_id})
+
+    assert response.status_code == 200
+    assert response.headers["X-Request-ID"] == request_id
+
+
+def test_request_id_is_replaced_when_too_long(client):
+    invalid_request_id = "x" * 129
+    response = client.get(
+        "/api/v1/healthz", headers={"X-Request-ID": invalid_request_id}
+    )
+
+    assert response.status_code == 200
+    generated_request_id = response.headers["X-Request-ID"]
+    assert generated_request_id != invalid_request_id
+    UUID(hex=generated_request_id)
+
+
+@pytest.mark.parametrize(
+    "invalid_request_id",
+    [None, "", "contains spaces", "x" * 129, "bad\\r\\nheader", "ümlaut"],
+)
+def test_invalid_request_ids_are_regenerated(invalid_request_id):
+    generated_request_id = _validated_request_id(invalid_request_id)
+
+    assert generated_request_id != invalid_request_id
+    UUID(hex=generated_request_id)
 
 
 def test_unknown_route_is_404(client):
