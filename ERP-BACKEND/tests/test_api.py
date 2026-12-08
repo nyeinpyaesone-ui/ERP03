@@ -34,9 +34,7 @@ def test_request_id_is_preserved_when_valid(client):
 
 def test_request_id_is_replaced_when_too_long(client):
     invalid_request_id = "x" * 129
-    response = client.get(
-        "/api/v1/healthz", headers={"X-Request-ID": invalid_request_id}
-    )
+    response = client.get("/api/v1/healthz", headers={"X-Request-ID": invalid_request_id})
 
     assert response.status_code == 200
     generated_request_id = response.headers["X-Request-ID"]
