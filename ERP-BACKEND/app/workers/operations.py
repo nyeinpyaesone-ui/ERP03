@@ -21,7 +21,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agents.runtime import handle_agent_event
+from app.agents.runtime import AgentEventValidationError, handle_agent_event
 from app.core.config import settings
 from app.core.errors import ConflictError
 from app.db.session import SessionFactory, engine
@@ -199,10 +199,20 @@ async def reconcile_pos_sale(session: AsyncSession, operation: Operation) -> dic
     }
 
 
+async def _handle_agent_event(
+    session: AsyncSession,
+    operation: Operation,
+) -> dict[str, Any]:
+    try:
+        return await handle_agent_event(session, operation)
+    except AgentEventValidationError as exc:
+        raise PermanentOperationError("AGENT_EVENT_INVALID", str(exc)) from exc
+
+
 def build_default_registry() -> OperationHandlerRegistry:
     registry = OperationHandlerRegistry()
     registry.register("pos.sale", reconcile_pos_sale)
-    registry.register("agent.event.evaluate", handle_agent_event)
+    registry.register("agent.event.evaluate", _handle_agent_event)
     return registry
 
 
