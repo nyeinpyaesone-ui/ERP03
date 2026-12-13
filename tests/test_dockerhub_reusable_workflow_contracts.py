@@ -66,7 +66,10 @@ class ReusableDockerHubCosignTests(unittest.TestCase):
             action = step.get("uses")
             if action:
                 with self.subTest(action=action):
-                    self.assertRegex(action.rsplit("@", 1)[-1], re.compile(r"^[0-9a-fA-F]{40}$"))
+                    self.assertRegex(
+                        action.rsplit("@", 1)[-1],
+                        re.compile(r"^[0-9a-fA-F]{40}$"),
+                    )
         cosign = self.named("Install Cosign")
         self.assertEqual(cosign["with"]["cosign-release"], "v3.1.4")
 
