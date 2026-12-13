@@ -1,7 +1,10 @@
 """Unit tests for safe, deterministic ERP agent event policies."""
 import pytest
+from pydantic import ValidationError
 
 from app.agents.runtime import AgentEventValidationError, evaluate_event
+from app.api.agents import AgentEventRequest
+from app.workers.operations import build_default_registry
 
 
 def test_low_stock_event_proposes_approval_gated_replenishment():
@@ -48,11 +51,6 @@ def test_overdue_payment_proposes_follow_up_but_requires_approval():
 def test_invalid_events_are_rejected(event_name, event_data):
     with pytest.raises(AgentEventValidationError):
         evaluate_event(event_name, event_data)
-
-from pydantic import ValidationError
-
-from app.api.agents import AgentEventRequest
-from app.workers.operations import build_default_registry
 
 
 def test_agent_event_contract_rejects_oversized_payloads_and_unknown_fields():
