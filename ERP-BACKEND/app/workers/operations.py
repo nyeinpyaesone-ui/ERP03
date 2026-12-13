@@ -12,13 +12,15 @@ import logging
 import os
 import signal
 import socket
+from datetime import UTC, datetime
 from collections.abc import Awaitable, Callable
 from contextlib import suppress
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select
+from prometheus_client import Gauge, start_http_server
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.runtime import AgentEventValidationError, handle_agent_event
@@ -26,11 +28,20 @@ from app.core.config import settings
 from app.core.errors import ConflictError
 from app.db.session import SessionFactory, engine
 from app.models.erp import Invoice, InvoiceItem, Payment, StockMovement
-from app.models.operations import Operation
+from app.models.operations import Operation, OperationState
 from app.services.orchestration import OperationService
 
 logger = logging.getLogger("erp03.operation_worker")
 MONEY_QUANTUM = Decimal("0.01")
+OPERATION_QUEUE_DEPTH = Gauge(
+    "erp03_operation_queue_depth",
+    "Number of durable operations by state",
+    ["state"],
+)
+OPERATION_OLDEST_PENDING_AGE_SECONDS = Gauge(
+    "erp03_operation_oldest_pending_age_seconds",
+    "Age of the oldest pending or retryable operation",
+)
 
 
 def _round_money(value: Decimal) -> Decimal:
@@ -387,8 +398,39 @@ async def process_next_operation(
     return True
 
 
+async def refresh_operation_queue_metrics() -> None:
+    """Publish durable queue depth and age without exposing event payloads."""
+    async with SessionFactory() as session:
+        result = await session.execute(
+            select(Operation.state, func.count()).group_by(Operation.state)
+        )
+        counts = {
+            state.value if isinstance(state, OperationState) else str(state): count
+            for state, count in result.all()
+        }
+        for state in OperationState:
+            OPERATION_QUEUE_DEPTH.labels(state=state.value).set(counts.get(state.value, 0))
+
+        oldest = await session.scalar(
+            select(func.min(Operation.created_at)).where(
+                Operation.state.in_([OperationState.PENDING, OperationState.FAILED])
+            )
+        )
+        if oldest is None:
+            OPERATION_OLDEST_PENDING_AGE_SECONDS.set(0)
+        else:
+            if oldest.tzinfo is None:
+                oldest = oldest.replace(tzinfo=UTC)
+            age = max(0.0, (datetime.now(UTC) - oldest).total_seconds())
+            OPERATION_OLDEST_PENDING_AGE_SECONDS.set(age)
+
+
 async def run_worker() -> None:
     """Run the polling worker with graceful SIGINT/SIGTERM shutdown."""
+    metrics_server, metrics_thread = start_http_server(
+        settings.worker_metrics_port,
+        addr="0.0.0.0",
+    )
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for signum in (signal.SIGINT, signal.SIGTERM):
@@ -397,10 +439,22 @@ async def run_worker() -> None:
 
     worker_id = f"{socket.gethostname()}:{os.getpid()}"
     registry = build_default_registry()
-    logger.info("operation_worker_started", extra={"worker_id": worker_id})
+    logger.info(
+        "operation_worker_started",
+        extra={"worker_id": worker_id, "metrics_port": settings.worker_metrics_port},
+    )
+    last_metrics_refresh = 0.0
 
     try:
         while not stop.is_set():
+            now = loop.time()
+            if now - last_metrics_refresh >= settings.operation_worker_metrics_refresh_seconds:
+                try:
+                    await refresh_operation_queue_metrics()
+                except Exception:
+                    logger.exception("operation_worker_metrics_refresh_failed")
+                last_metrics_refresh = loop.time()
+
             processed = await process_next_operation(
                 registry=registry,
                 worker_id=worker_id,
@@ -412,6 +466,9 @@ async def run_worker() -> None:
                         timeout=settings.operation_worker_poll_seconds,
                     )
     finally:
+        metrics_server.shutdown()
+        metrics_server.server_close()
+        metrics_thread.join(timeout=2)
         await engine.dispose()
         logger.info("operation_worker_stopped", extra={"worker_id": worker_id})
 
