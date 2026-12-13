@@ -45,10 +45,13 @@ def evaluate_event(event_name: str, event_data: dict[str, Any]) -> dict[str, Any
         available = _decimal(event_data, "available_quantity")
         reorder_point = _decimal(event_data, "reorder_point")
         triggered = available <= reorder_point
+        priority = "normal"
+        if triggered:
+            priority = "critical" if available == 0 else "high"
         return {
             "event_name": event_name,
             "decision": "action_proposed" if triggered else "no_action",
-            "priority": "critical" if triggered and available == 0 else "high" if triggered else "normal",
+            "priority": priority,
             "proposed_action": "draft_replenishment" if triggered else None,
             "approval_required": triggered,
             "evidence": {
