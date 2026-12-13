@@ -16,9 +16,7 @@ def load_workflow(path: str):
 class ReusableDockerHubCosignTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.workflow = load_workflow(
-            ".github/workflows/reusable-dockerhub-cosign.yml"
-        )
+        cls.workflow = load_workflow(".github/workflows/reusable-dockerhub-cosign.yml")
         cls.job = cls.workflow["jobs"]["sign-and-verify"]
         cls.steps = cls.job["steps"]
 
@@ -45,12 +43,8 @@ class ReusableDockerHubCosignTests(unittest.TestCase):
         self.assertEqual(self.job["env"]["DIGEST"], "${{ inputs.digest }}")
 
     def test_registry_compatibility_is_applied_to_both_sign_and_verify(self):
-        sign = self.named(
-            "Sign Docker Hub image digest using legacy registry media types"
-        )
-        verify = self.named(
-            "Verify Docker Hub image signature and GitHub OIDC identity"
-        )
+        sign = self.named("Sign Docker Hub image digest using legacy registry media types")
+        verify = self.named("Verify Docker Hub image signature and GitHub OIDC identity")
         self.assertEqual(sign["env"]["COSIGN_DOCKER_MEDIA_TYPES"], "1")
         self.assertEqual(verify["env"]["COSIGN_DOCKER_MEDIA_TYPES"], "1")
         self.assertIn("cosign sign --yes", sign["run"])
@@ -74,11 +68,9 @@ class ReusableDockerHubCosignTests(unittest.TestCase):
         self.assertEqual(cosign["with"]["cosign-release"], "v3.1.4")
 
     def test_workflow_validates_digest_and_registry_before_signing(self):
-        validation = self.named(
-            "Validate immutable image reference and registry credentials"
-        )
+        validation = self.named("Validate immutable image reference and registry credentials")
         self.assertIn('[[ "$IMAGE_REF" == docker.io/* ]]', validation["run"])
-        self.assertIn('^sha256:[a-f0-9]{64}$', validation["run"])
+        self.assertIn("^sha256:[a-f0-9]{64}$", validation["run"])
         self.assertIn("DOCKERHUB_TOKEN", validation["env"])
 
     def test_backend_and_frontend_call_the_same_reusable_signing_workflow(self):
@@ -113,12 +105,8 @@ class ReusableDockerHubCosignTests(unittest.TestCase):
                     "${{ needs." + mirror_job + ".outputs.image_ref }}",
                 )
                 outputs = workflow["jobs"][mirror_job]["outputs"]
-                self.assertEqual(
-                    outputs["digest"], "${{ steps.build-and-push.outputs.digest }}"
-                )
-                self.assertEqual(
-                    outputs["image_ref"], "${{ steps.image-ref.outputs.image_ref }}"
-                )
+                self.assertEqual(outputs["digest"], "${{ steps.build-and-push.outputs.digest }}")
+                self.assertEqual(outputs["image_ref"], "${{ steps.image-ref.outputs.image_ref }}")
 
 
 if __name__ == "__main__":
