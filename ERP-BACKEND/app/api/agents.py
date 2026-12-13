@@ -6,7 +6,7 @@ import re
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -69,7 +69,7 @@ async def submit_agent_event(
     payload: AgentEventRequest,
     claims: Claims,
     x_idempotency_key: str = Header(alias="X-Idempotency-Key", min_length=8, max_length=128),
-    request_id: str | None = Header(default=None, alias="X-Request-ID"),
+    request: Request,
     session: AsyncSession = Depends(get_db_session),
     _auth: dict = Depends(permission_dependency("agent.events.execute")),
 ) -> AgentEventAccepted:
@@ -84,7 +84,9 @@ async def submit_agent_event(
     business_id, branch_id = _tenant_ids(claims)
     operation_id = f"agent-event:{business_id}:{x_idempotency_key}"
     async with session.begin():
-        operation = await OperationService(session).create_operation(
+        service = OperationService(session)
+        existing = await service.get_operation(operation_id)
+        operation = await service.create_operation(
             operation_id=operation_id,
             operation_type="agent.event.evaluate",
             business_id=business_id,
@@ -92,11 +94,11 @@ async def submit_agent_event(
             payload={
                 "event_name": payload.event_name,
                 "event_data": payload.event_data,
-                "request_id": request_id,
+                "request_id": getattr(request.state, "request_id", None),
             },
             max_retries=3,
         )
-        replayed = operation.retry_count > 0 or operation.state.value != "pending"
+        replayed = existing is not None
         response = AgentEventAccepted(
             operation_id=operation.operation_id,
             status=operation.state.value,
