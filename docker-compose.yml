@@ -105,6 +105,14 @@ services:
       OPERATION_WORKER_POLL_SECONDS: ${OPERATION_WORKER_POLL_SECONDS:-1}
       OPERATION_WORKER_HEARTBEAT_SECONDS: ${OPERATION_WORKER_HEARTBEAT_SECONDS:-30}
       OPERATION_WORKER_STALE_SECONDS: ${OPERATION_WORKER_STALE_SECONDS:-300}
+      OPERATION_WORKER_METRICS_REFRESH_SECONDS: ${OPERATION_WORKER_METRICS_REFRESH_SECONDS:-15}
+      WORKER_METRICS_PORT: ${WORKER_METRICS_PORT:-9101}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9101/metrics', timeout=2)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     depends_on:
       postgres:
         condition: service_healthy
