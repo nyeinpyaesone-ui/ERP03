@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       image_ref:
-        description: Fully qualified Docker Hub image name, without tag or digest.
+        description: Fully qualified ERP03 Docker Hub image name, without tag or digest.
         required: true
         type: string
       digest:
@@ -35,14 +35,6 @@ jobs:
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
           set -Eeuo pipefail
-          [[ "$IMAGE_REF" == docker.io/* ]] || {
-            echo "::error::Only Docker Hub image references are accepted"
-            exit 1
-          }
-          [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]] || {
-            echo "::error::Expected an immutable sha256 image digest"
-            exit 1
-          }
           [[ -n "$DOCKERHUB_USERNAME" && -n "$DOCKERHUB_TOKEN" ]] || {
             echo "::error::Docker Hub credentials are unavailable in the Docker1 environment"
             exit 1
@@ -51,7 +43,19 @@ jobs:
             echo "::error::Docker Hub namespace is invalid"
             exit 1
           }
-          echo "Validated Docker Hub image reference and immutable digest."
+          case "$IMAGE_REF" in
+            "docker.io/$DOCKERHUB_USERNAME/erp03-backend"|"docker.io/$DOCKERHUB_USERNAME/erp03-frontend")
+              ;;
+            *)
+              echo "::error::Only the ERP03 backend and frontend Docker Hub repositories may be signed"
+              exit 1
+              ;;
+          esac
+          [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]] || {
+            echo "::error::Expected an immutable sha256 image digest"
+            exit 1
+          }
+          echo "Validated allowlisted Docker Hub image reference and immutable digest."
 
       - name: Log in to Docker Hub
         uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
