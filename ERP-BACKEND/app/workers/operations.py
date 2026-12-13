@@ -12,9 +12,9 @@ import logging
 import os
 import signal
 import socket
-from datetime import UTC, datetime
 from collections.abc import Awaitable, Callable
 from contextlib import suppress
+from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from uuid import UUID
