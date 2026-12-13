@@ -48,3 +48,24 @@ def test_overdue_payment_proposes_follow_up_but_requires_approval():
 def test_invalid_events_are_rejected(event_name, event_data):
     with pytest.raises(AgentEventValidationError):
         evaluate_event(event_name, event_data)
+
+from pydantic import ValidationError
+
+from app.api.agents import AgentEventRequest
+from app.workers.operations import build_default_registry
+
+
+def test_agent_event_contract_rejects_oversized_payloads_and_unknown_fields():
+    with pytest.raises(ValidationError, match="16 KiB"):
+        AgentEventRequest(
+            event_name="inventory.low_stock",
+            event_data={"large": "x" * 17_000},
+        )
+    with pytest.raises(ValidationError):
+        AgentEventRequest(event_name="inventory.low_stock", unexpected="not-allowed")
+
+
+def test_worker_registry_contains_only_explicit_agent_event_handler():
+    registry = build_default_registry()
+    assert registry.get("agent.event.evaluate") is not None
+    assert registry.get("agent.event.execute_shell") is None
