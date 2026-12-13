@@ -1,4 +1,5 @@
 """Unit tests for safe, deterministic ERP agent event policies."""
+
 import pytest
 from app.agents.runtime import AgentEventValidationError, evaluate_event
 from app.api.agents import AgentEventRequest
