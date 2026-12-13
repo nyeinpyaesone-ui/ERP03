@@ -37,17 +37,21 @@ class ReusableDockerHubCosignTests(unittest.TestCase):
         self.assertEqual(self.job["environment"], "Docker1")
         self.assertEqual(
             self.job["permissions"],
-            {"contents": "read", "id-token": "write"},
+            {"contents": "read", "id-token": "write", "packages": "write"},
         )
         self.assertEqual(self.job["env"]["IMAGE_REF"], "${{ inputs.image_ref }}")
         self.assertEqual(self.job["env"]["DIGEST"], "${{ inputs.digest }}")
+        self.assertEqual(self.job["env"]["COSIGN_REPOSITORY"], "ghcr.io/${{ github.repository_owner }}/erp03-signatures")
 
     def test_registry_compatibility_is_applied_to_both_sign_and_verify(self):
-        sign = self.named("Sign Docker Hub image digest using legacy registry media types")
-        verify = self.named("Verify Docker Hub image signature and GitHub OIDC identity")
+        sign = self.named("Sign Docker Hub image digest with signature stored in GHCR")
+        verify = self.named("Verify Docker Hub image signature from GHCR and GitHub OIDC identity")
         self.assertEqual(sign["env"]["COSIGN_DOCKER_MEDIA_TYPES"], "1")
         self.assertEqual(verify["env"]["COSIGN_DOCKER_MEDIA_TYPES"], "1")
         self.assertIn("cosign sign --yes", sign["run"])
+        self.assertEqual(sign["env"]["COSIGN_REPOSITORY"], "${{ env.COSIGN_REPOSITORY }}")
+        self.assertEqual(verify["env"]["COSIGN_REPOSITORY"], "${{ env.COSIGN_REPOSITORY }}")
+        self.assertTrue(any(step.get("name") == "Log in to GHCR for external signature storage" for step in self.steps))
         self.assertIn("cosign verify", verify["run"])
         self.assertIn("certificate-oidc-issuer", verify["run"])
         self.assertEqual(
