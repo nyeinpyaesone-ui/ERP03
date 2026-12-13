@@ -134,7 +134,9 @@ jobs:
     environment: Docker1
     permissions:
       contents: read
-      id-token: write
+    outputs:
+      image_ref: ${{ steps.image-ref.outputs.image_ref }}
+      digest: ${{ steps.build-and-push.outputs.digest }}
     env:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME || vars.DOCKERHUB_USERNAME }}
       DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -159,11 +161,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install Cosign
+      - name: Resolve Docker Hub backend image reference
         if: env.DOCKERHUB_ENABLED == 'true'
-        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532
-        with:
-          cosign-release: 'v3.1.4'
+        id: image-ref
+        run: echo "image_ref=docker.io/${DOCKERHUB_USERNAME}/erp03-backend" >> "$GITHUB_OUTPUT"
 
       - name: Set up QEMU
         if: env.DOCKERHUB_ENABLED == 'true'
@@ -222,28 +223,6 @@ jobs:
           docker buildx imagetools inspect --raw "$IMAGE_REF@$DIGEST" |
             jq -e '[.manifests[].platform | select(.os == "linux" and (.architecture == "amd64" or .architecture == "arm64"))] | map(.architecture) | unique | length == 2' >/dev/null
 
-      - name: Sign Docker Hub backend
-        if: env.DOCKERHUB_ENABLED == 'true'
-        env:
-          COSIGN_DOCKER_MEDIA_TYPES: "1"
-          IMAGE_REF: docker.io/${{ env.DOCKERHUB_USERNAME }}/erp03-backend
-          DIGEST: ${{ steps.build-and-push.outputs.digest }}
-        run: cosign sign --yes "$IMAGE_REF@$DIGEST"
-
-      - name: Verify Docker Hub backend signature
-        if: env.DOCKERHUB_ENABLED == 'true'
-        env:
-          COSIGN_DOCKER_MEDIA_TYPES: "1"
-          IMAGE_REF: docker.io/${{ env.DOCKERHUB_USERNAME }}/erp03-backend
-          DIGEST: ${{ steps.build-and-push.outputs.digest }}
-          CERTIFICATE_IDENTITY: https://github.com/${{ github.repository }}/.github/workflows/docker-publish.yml@${{ github.ref }}
-        run: |
-          set -Eeuo pipefail
-          cosign verify \
-            --certificate-identity "$CERTIFICATE_IDENTITY" \
-            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
-            "$IMAGE_REF@$DIGEST"
-
       - name: Log out from Docker Hub
         if: always() && env.DOCKERHUB_ENABLED == 'true'
         run: docker logout docker.io || true
@@ -252,7 +231,17 @@ jobs:
         if: always()
         run: |
           if [[ "$DOCKERHUB_ENABLED" == "true" ]]; then
-            echo "- Docker1: Docker Hub namespace and token are present; authentication/push outcome is reported by the preceding steps." >> "$GITHUB_STEP_SUMMARY"
+            echo "- Docker1: Docker Hub namespace and token are present; image publication outcome is reported by the preceding steps." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "- Docker1: required Docker Hub namespace or token is missing; optional mirror was skipped." >> "$GITHUB_STEP_SUMMARY"
           fi
+
+  sign-verify-backend-dockerhub:
+    name: Sign and verify backend mirror (reusable)
+    needs: mirror-backend-dockerhub
+    if: needs.mirror-backend-dockerhub.outputs.digest != ''
+    uses: ./.github/workflows/reusable-dockerhub-cosign.yml
+    with:
+      image_ref: ${{ needs.mirror-backend-dockerhub.outputs.image_ref }}
+      digest: ${{ needs.mirror-backend-dockerhub.outputs.digest }}
+    secrets: inherit
