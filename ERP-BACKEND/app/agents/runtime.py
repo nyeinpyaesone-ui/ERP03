@@ -38,6 +38,10 @@ def evaluate_event(event_name: str, event_data: dict[str, Any]) -> dict[str, Any
         raise AgentEventValidationError("event_data must be an object")
 
     if event_name == "inventory.low_stock":
+        if set(event_data) != {"available_quantity", "reorder_point"}:
+            raise AgentEventValidationError(
+                "inventory.low_stock requires only available_quantity and reorder_point"
+            )
         available = _decimal(event_data, "available_quantity")
         reorder_point = _decimal(event_data, "reorder_point")
         triggered = available <= reorder_point
@@ -60,6 +64,10 @@ def evaluate_event(event_name: str, event_data: dict[str, Any]) -> dict[str, Any
         }
 
     if event_name == "sales.payment.overdue":
+        if set(event_data) != {"days_overdue", "outstanding_balance"}:
+            raise AgentEventValidationError(
+                "sales.payment.overdue requires only days_overdue and outstanding_balance"
+            )
         days_overdue = event_data.get("days_overdue")
         if isinstance(days_overdue, bool) or not isinstance(days_overdue, int) or days_overdue < 0:
             raise AgentEventValidationError("days_overdue must be a non-negative integer")
@@ -76,6 +84,9 @@ def evaluate_event(event_name: str, event_data: dict[str, Any]) -> dict[str, Any
                 "outstanding_balance": str(balance),
             },
         }
+
+    if event_data:
+        raise AgentEventValidationError("sales.invoice.created does not accept event_data")
 
     return {
         "event_name": event_name,
