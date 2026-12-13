@@ -116,7 +116,7 @@ class RelatedWorkflowDependencyTests(unittest.TestCase):
             build_actions.extend(
                 step["uses"]
                 for job in workflow["jobs"].values()
-                for step in job["steps"]
+                for step in job.get("steps", [])
                 if step.get("uses", "").startswith("docker/build-push-action@")
             )
         self.assertGreaterEqual(len(build_actions), 5)
