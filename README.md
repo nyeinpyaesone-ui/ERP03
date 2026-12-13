@@ -140,6 +140,7 @@ Provision runtime secrets outside Git before applying any environment. The place
 - [Zero-Downtime Deployment and Runtime Configuration](docs/ZERO_DOWNTIME_DEPLOYMENT_2026-11.md)
 - [Configuration & Credentials Setup](CONFIGURATION_SETUP.md)
 - [Deployment Runbook](docs/DEPLOY_RUNBOOK.md)
+- [Database Backup and Restore](docs/DB_BACKUP_RESTORE.md)
 - [Production Readiness Matrix](docs/PRODUCTION_READINESS_MATRIX.md)
 - [Remediation Tracker](docs/REMAINING_TASKS.md)
 - [Security Policy](SECURITY.md)
