@@ -1,0 +1,114 @@
+name: Reusable Docker Hub image signing
+
+on:
+  workflow_call:
+    inputs:
+      image_ref:
+        description: Fully qualified ERP03 Docker Hub image name, without tag or digest.
+        required: true
+        type: string
+      digest:
+        description: Immutable sha256 digest emitted by the Docker build.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  sign-and-verify:
+    name: Sign and verify Docker Hub image digest
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: Docker1
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
+    env:
+      IMAGE_REF: ${{ inputs.image_ref }}
+      DIGEST: ${{ inputs.digest }}
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME || vars.DOCKERHUB_USERNAME }}
+      COSIGN_REPOSITORY: ghcr.io/${{ github.repository_owner }}/erp03-signatures
+    steps:
+      - name: Validate immutable image reference and registry credentials
+        shell: bash
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          set -Eeuo pipefail
+          [[ -n "$DOCKERHUB_USERNAME" && -n "$DOCKERHUB_TOKEN" ]] || {
+            echo "::error::Docker Hub credentials are unavailable in the Docker1 environment"
+            exit 1
+          }
+          [[ "$DOCKERHUB_USERNAME" =~ ^[a-z0-9]+([._-][a-z0-9]+)*$ ]] || {
+            echo "::error::Docker Hub namespace is invalid"
+            exit 1
+          }
+          case "$IMAGE_REF" in
+            "docker.io/$DOCKERHUB_USERNAME/erp03-backend"|"docker.io/$DOCKERHUB_USERNAME/erp03-frontend")
+              ;;
+            *)
+              echo "::error::Only the ERP03 backend and frontend Docker Hub repositories may be signed"
+              exit 1
+              ;;
+          esac
+          [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]] || {
+            echo "::error::Expected an immutable sha256 image digest"
+            exit 1
+          }
+          echo "Validated allowlisted Docker Hub image reference and immutable digest."
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_USERNAME || vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Log in to GHCR for external signature storage
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532
+        with:
+          cosign-release: "v3.1.4"
+
+      - name: Sign Docker Hub image digest with signature stored in GHCR
+        env:
+          COSIGN_DOCKER_MEDIA_TYPES: "1"
+          COSIGN_REPOSITORY: ${{ env.COSIGN_REPOSITORY }}
+        run: cosign sign --yes "${IMAGE_REF}@${DIGEST}"
+
+      - name: Verify Docker Hub image signature from GHCR and GitHub OIDC identity
+        env:
+          COSIGN_DOCKER_MEDIA_TYPES: "1"
+          COSIGN_REPOSITORY: ${{ env.COSIGN_REPOSITORY }}
+          CERTIFICATE_IDENTITY: https://github.com/${{ github.repository }}/.github/workflows/reusable-dockerhub-cosign.yml@${{ github.ref }}
+        run: |
+          set -Eeuo pipefail
+          cosign verify \
+            --certificate-identity "$CERTIFICATE_IDENTITY" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "${IMAGE_REF}@${DIGEST}"
+
+      - name: Record signing result
+        run: |
+          {
+            echo "### Docker Hub image signing"
+            echo "- Image: `$IMAGE_REF`"
+            echo "- Digest: `$DIGEST`"
+            echo "- Signature store: `$COSIGN_REPOSITORY` (GHCR)"
+            echo "- Registry compatibility: Cosign legacy Docker media types enabled"
+            echo "- Verification: passed"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Log out from registries
+        if: always()
+        run: |
+          docker logout docker.io || true
+          docker logout ghcr.io || true
