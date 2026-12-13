@@ -247,4 +247,3 @@ jobs:
     with:
       image_ref: ${{ needs.mirror-backend-dockerhub.outputs.image_ref }}
       digest: ${{ needs.mirror-backend-dockerhub.outputs.digest }}
-    secrets: inherit
