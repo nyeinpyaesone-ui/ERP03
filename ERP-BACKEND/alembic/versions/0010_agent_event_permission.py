@@ -1,4 +1,5 @@
 """Register the permission to submit and inspect agent events."""
+
 from collections.abc import Sequence
 
 from alembic import op
@@ -24,11 +25,13 @@ def upgrade() -> None:
     op.execute(permissions.delete().where(permissions.c.code == "agent.events.execute"))
     op.bulk_insert(
         permissions,
-        [{
-            "id": _PERMISSION_ID,
-            "code": "agent.events.execute",
-            "description": "Submit and inspect automated agent events",
-        }],
+        [
+            {
+                "id": _PERMISSION_ID,
+                "code": "agent.events.execute",
+                "description": "Submit and inspect automated agent events",
+            }
+        ],
     )
     roles = sa.table("roles", sa.column("id", GUID()), sa.column("name", sa.String(120)))
     role_permissions = sa.table(
@@ -49,5 +52,7 @@ def upgrade() -> None:
 def downgrade() -> None:
     role_permissions = sa.table("role_permissions", sa.column("permission_id", GUID()))
     permissions = sa.table("permissions", sa.column("id", GUID()))
-    op.execute(role_permissions.delete().where(role_permissions.c.permission_id == _PERMISSION_ID))
+    op.execute(
+        role_permissions.delete().where(role_permissions.c.permission_id == _PERMISSION_ID)
+    )
     op.execute(permissions.delete().where(permissions.c.id == _PERMISSION_ID))
