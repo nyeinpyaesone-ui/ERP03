@@ -101,13 +101,7 @@ def evaluate_event(event_name: str, event_data: dict[str, Any]) -> dict[str, Any
 async def handle_agent_event(_session, operation) -> dict[str, Any]:
     """Worker entrypoint. It records a proposal; it never performs side effects."""
     payload = operation.payload_json
-    try:
-        return evaluate_event(
-            str(payload.get("event_name", "")),
-            payload.get("event_data", {}),
-        )
-    except AgentEventValidationError as exc:
-        # Imported lazily to keep the policy module independent from worker setup.
-        from app.workers.operations import PermanentOperationError
-
-        raise PermanentOperationError("AGENT_EVENT_INVALID", str(exc)) from exc
+    return evaluate_event(
+        str(payload.get("event_name", "")),
+        payload.get("event_data", {}),
+    )
