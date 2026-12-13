@@ -52,7 +52,5 @@ def upgrade() -> None:
 def downgrade() -> None:
     role_permissions = sa.table("role_permissions", sa.column("permission_id", GUID()))
     permissions = sa.table("permissions", sa.column("id", GUID()))
-    op.execute(
-        role_permissions.delete().where(role_permissions.c.permission_id == _PERMISSION_ID)
-    )
+    op.execute(role_permissions.delete().where(role_permissions.c.permission_id == _PERMISSION_ID))
     op.execute(permissions.delete().where(permissions.c.id == _PERMISSION_ID))
