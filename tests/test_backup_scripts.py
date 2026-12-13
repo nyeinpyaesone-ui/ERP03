@@ -52,7 +52,10 @@ echo 'TABLE public.backup_contract_fixture'
         self.env.update(
             {
                 "PATH": f"{self.bin}{os.pathsep}{self.env['PATH']}",
-                "DATABASE_URL": "postgresql://test-user:test-password@127.0.0.1:5432/test-db",
+                "DATABASE_URL": (
+                    "postgresql://test-user:test-password@"
+                    "127.0.0.1:5432/test-db"
+                ),
                 "BACKUP_DIR": str(self.backups),
                 "BACKUP_RETENTION_DAYS": "7",
             }
@@ -106,10 +109,11 @@ echo 'TABLE public.backup_contract_fixture'
         verified = self._run(VERIFY_SCRIPT, str(dump))
         self.assertNotEqual(verified.returncode, 0)
 
-    def test_sqlalchemy_asyncpg_url_is_normalized_without_exposing_password(self) -> None:
+    def test_asyncpg_url_normalizes_ssl_and_hides_password(self) -> None:
         env = self.env.copy()
         env["DATABASE_URL"] = (
-            "postgresql+asyncpg://test-user:test-password@127.0.0.1:5432/test-db?ssl=require"
+            "postgresql+asyncpg://test-user:test-password@"
+            "127.0.0.1:5432/test-db?ssl=require"
         )
         result = self._run(BACKUP_SCRIPT, env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
