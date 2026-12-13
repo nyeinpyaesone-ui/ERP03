@@ -6,17 +6,17 @@ The backup scripts use PostgreSQL's custom archive format. This format supports 
 
 Required runtime tools:
 
-- `pg_dump`
-- `pg_restore`
+- `pg_dump` and `pg_restore` (same supported PostgreSQL major version as the server)
+- `python3` (standard library only; parses the application connection URL and creates a protected password file)
 - `sha256sum`
 
 Required environment:
 
-- `DATABASE_URL`: the PostgreSQL connection URL used by the backend. Both `postgresql://` and SQLAlchemy's `postgresql+asyncpg://` scheme are accepted. The script normalizes the async driver suffix for libpq tools.
+- `DATABASE_URL`: PostgreSQL connection URL used by the application. Both `postgresql://` and SQLAlchemy's `postgresql+asyncpg://` scheme are accepted.
 - `BACKUP_DIR`: dedicated backup directory; defaults to `/data/backups`.
 - `BACKUP_RETENTION_DAYS`: non-negative retention period; defaults to 7.
 
-Do not pass credentials on the command line or print the connection URL in logs. Supply it through the deployment secret store or a protected process environment.
+The script writes credentials to a temporary `.pgpass` file with mode `0600`, removes `DATABASE_URL` from its child-process environment, and invokes `pg_dump` with a sanitized URI that contains no password. Do not log or print the connection URL. Inject it through the deployment secret store.
 
 ## Create and verify a backup
 
@@ -61,4 +61,4 @@ The scripts do not encrypt backup archives. Production backup storage must provi
 
 ## Automated contract tests
 
-`tests/test_backup_scripts.py` exercises the scripts with stubbed PostgreSQL client binaries. It verifies URL normalization, required configuration, archive/checksum creation, archive verification, tamper detection, and invalid retention rejection. These are script contract tests only; they do not replace a live PostgreSQL backup and restore drill.
+`tests/test_backup_scripts.py` exercises the scripts with stubbed PostgreSQL client binaries. It verifies required configuration, URL normalization, protected password-file permissions, that the password is not passed in child-process arguments, archive/checksum creation, archive verification, tamper detection, and invalid retention rejection. These are script contract tests only; they do not replace a live PostgreSQL backup and restore drill.
