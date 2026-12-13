@@ -231,6 +231,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      packages: write
     uses: ./.github/workflows/reusable-dockerhub-cosign.yml
     with:
       image_ref: ${{ needs.mirror-frontend-dockerhub.outputs.image_ref }}
