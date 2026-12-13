@@ -51,3 +51,16 @@ The connected Supabase project ref gtnhalgelambuzajwuqi is healthy but has zero 
 - A migration file existing in Git is not proof it was applied to production.
 - A journal row or accepted operation is not proof that invoice, payment or stock mutation committed.
 - Never use placeholder digests in a production deployment.
+
+
+## Current GitHub integration inspection — 2026-12-14
+
+- PR #377 adds PostgreSQL custom-format backup/verification, credential isolation through a mode-0600 temporary pgpass file, six contract tests, CI execution, and a restore runbook. The contract tests were run locally and passed 6/6; they use stubbed PostgreSQL client binaries and do not prove a live restore.
+- The current main ruleset #26804940 is disabled. Its configured status-check contexts require reconciliation against emitted check-run names before activation.
+- Duplicate main ruleset #29429960 is also disabled, has no required status checks, requires deployment environments copilot and Docker01, and allows always-bypass for repository role. Do not enable it as configured.
+- PR #377 has nine Actions workflow runs ending startup_failure with zero jobs created. CodeQL analysis completed successfully. This is pre-job startup evidence, not a failing unit-test report.
+- Vercel reports Account is blocked for the PR commit. This requires Vercel account-owner resolution; repository code cannot unblock the account.
+- Supabase Preview is skipped because preview branches are disabled in project integration settings.
+- Production remains NOT QUALIFIED: Kubernetes image digests are placeholders, cloud provider/region and remote state are not selected, and encrypted scheduled backups plus a live restore drill are not evidenced.
+
+See [GitHub and Deployment Admin Remediation](GITHUB_DEPLOYMENT_REMEDIATION.md) for the exact owner actions.
