@@ -26,6 +26,9 @@ set -Eeuo pipefail
 [[ -n "${PGPASSFILE:-}" && -f "$PGPASSFILE" ]]
 [[ -z "${DATABASE_URL:-}" ]]
 [[ "$*" != *test-password* ]]
+if [[ "${EXPECT_SSLMODE:-}" == "require" ]]; then
+  [[ "$*" == *"sslmode=require"* ]]
+fi
 output=''
 for arg in "$@"; do
   case "$arg" in
@@ -115,6 +118,7 @@ echo 'TABLE public.backup_contract_fixture'
             "postgresql+asyncpg://test-user:test-password@"
             "127.0.0.1:5432/test-db?ssl=require"
         )
+        env["EXPECT_SSLMODE"] = "require"
         result = self._run(BACKUP_SCRIPT, env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
 
