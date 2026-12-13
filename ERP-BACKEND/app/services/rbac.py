@@ -15,6 +15,7 @@ DEFAULT_ROLE_PERMISSIONS: dict[str, tuple[str, ...]] = {
         "customers.manage",
         "suppliers.manage",
         "purchases.receive",
+        "agent.events.execute",
     ),
     "Cashier": ("sales.create",),
 }

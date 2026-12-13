@@ -75,6 +75,37 @@ services:
     command: >
       sh -c "uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
 
+  agent-worker:
+    build:
+      context: ./ERP-BACKEND
+      dockerfile: Dockerfile
+    command: ["python", "-m", "app.workers.operations"]
+    environment:
+      - DATABASE_URL=${DATABASE_URL:-postgresql+asyncpg://erp03:${POSTGRES_PASSWORD:-erp03}@postgres:5432/erp03}
+      - ENVIRONMENT=development
+      - PROCESS_ROLE=worker
+      - SECRET_KEY=${SECRET_KEY:?SECRET_KEY must be set}
+      - OPERATION_WORKER_POLL_SECONDS=${OPERATION_WORKER_POLL_SECONDS:-1}
+      - OPERATION_WORKER_HEARTBEAT_SECONDS=${OPERATION_WORKER_HEARTBEAT_SECONDS:-30}
+      - OPERATION_WORKER_STALE_SECONDS=${OPERATION_WORKER_STALE_SECONDS:-300}
+      - OPERATION_WORKER_METRICS_REFRESH_SECONDS=${OPERATION_WORKER_METRICS_REFRESH_SECONDS:-15}
+      - WORKER_METRICS_PORT=${WORKER_METRICS_PORT:-9101}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.getenv('WORKER_METRICS_PORT', '9101') + '/metrics', timeout=2)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    volumes:
+      - ./ERP-BACKEND:/app
+      - erp_local:/app/.local
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
   frontend:
     # Dev server (Vite HMR). The production nginx image is used only in
     # docker-compose.yml's `frontend` service — do not reuse it here.

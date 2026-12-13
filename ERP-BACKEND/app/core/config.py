@@ -46,6 +46,8 @@ class Settings(BaseSettings):
     operation_worker_poll_seconds: float = Field(default=1.0, ge=0.1, le=30)
     operation_worker_heartbeat_seconds: int = Field(default=30, ge=5, le=120)
     operation_worker_stale_seconds: int = Field(default=300, ge=30, le=3600)
+    operation_worker_metrics_refresh_seconds: int = Field(default=15, ge=5, le=300)
+    worker_metrics_port: int = Field(default=9101, ge=1024, le=65535)
 
     # --- TypeSafe System One ---
     typesafe_enabled: bool = Field(default=False)
