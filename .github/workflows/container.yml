@@ -228,6 +228,9 @@ jobs:
     name: Sign and verify frontend mirror (reusable)
     needs: mirror-frontend-dockerhub
     if: needs.mirror-frontend-dockerhub.outputs.digest != ''
+    permissions:
+      contents: read
+      id-token: write
     uses: ./.github/workflows/reusable-dockerhub-cosign.yml
     with:
       image_ref: ${{ needs.mirror-frontend-dockerhub.outputs.image_ref }}
