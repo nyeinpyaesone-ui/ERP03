@@ -21,6 +21,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.agents.runtime import handle_agent_event
 from app.core.config import settings
 from app.core.errors import ConflictError
 from app.db.session import SessionFactory, engine
@@ -201,6 +202,7 @@ async def reconcile_pos_sale(session: AsyncSession, operation: Operation) -> dic
 def build_default_registry() -> OperationHandlerRegistry:
     registry = OperationHandlerRegistry()
     registry.register("pos.sale", reconcile_pos_sale)
+    registry.register("agent.event.evaluate", handle_agent_event)
     return registry
 
 
