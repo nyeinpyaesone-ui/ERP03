@@ -1,4 +1,5 @@
 """Authenticated, tenant-scoped agent event ingestion and status APIs."""
+
 from __future__ import annotations
 
 import json
