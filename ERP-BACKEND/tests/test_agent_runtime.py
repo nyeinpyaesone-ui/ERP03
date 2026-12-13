@@ -1,11 +1,11 @@
 """Unit tests for safe, deterministic ERP agent event policies."""
 import pytest
 
-from pydantic import ValidationError
-
 from app.agents.runtime import AgentEventValidationError, evaluate_event
 from app.api.agents import AgentEventRequest
 from app.workers.operations import build_default_registry
+
+from pydantic import ValidationError
 
 
 def test_low_stock_event_proposes_approval_gated_replenishment():
