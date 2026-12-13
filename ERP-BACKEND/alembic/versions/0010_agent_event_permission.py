@@ -30,6 +30,20 @@ def upgrade() -> None:
             "description": "Submit and inspect automated agent events",
         }],
     )
+    roles = sa.table("roles", sa.column("id", GUID()), sa.column("name", sa.String(120)))
+    role_permissions = sa.table(
+        "role_permissions",
+        sa.column("role_id", GUID()),
+        sa.column("permission_id", GUID()),
+    )
+    op.execute(
+        role_permissions.insert().from_select(
+            ["role_id", "permission_id"],
+            sa.select(roles.c.id, sa.literal(_PERMISSION_ID, type_=GUID())).where(
+                roles.c.name == "Owner"
+            ),
+        )
+    )
 
 
 def downgrade() -> None:
