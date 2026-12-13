@@ -3,6 +3,7 @@
 This module deliberately does not execute model-generated code or arbitrary tools.
 High-impact outcomes are recorded as proposals and require a human approval workflow.
 """
+
 from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
