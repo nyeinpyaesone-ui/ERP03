@@ -114,14 +114,15 @@ async def get_agent_event_status(
     session: AsyncSession = Depends(get_db_session),
     _auth: dict = Depends(permission_dependency("agent.events.execute")),
 ) -> AgentEventStatus:
-    business_id, _branch_id = _tenant_ids(claims)
-    operation = await session.scalar(
-        select(Operation).where(
-            Operation.operation_id == operation_id,
-            Operation.business_id == business_id,
-            Operation.operation_type == "agent.event.evaluate",
-        )
+    business_id, branch_id = _tenant_ids(claims)
+    statement = select(Operation).where(
+        Operation.operation_id == operation_id,
+        Operation.business_id == business_id,
+        Operation.operation_type == "agent.event.evaluate",
     )
+    if branch_id is not None:
+        statement = statement.where(Operation.branch_id == branch_id)
+    operation = await session.scalar(statement)
     if operation is None:
         raise HTTPException(status_code=404, detail="Agent event not found")
     return AgentEventStatus(
