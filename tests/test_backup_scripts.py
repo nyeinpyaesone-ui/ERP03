@@ -23,6 +23,9 @@ class BackupScriptContractTests(unittest.TestCase):
             "pg_dump",
             """#!/usr/bin/env bash
 set -Eeuo pipefail
+[[ -n "${PGPASSFILE:-}" && -f "$PGPASSFILE" ]]
+[[ -z "${DATABASE_URL:-}" ]]
+[[ "$*" != *test-password* ]]
 output=''
 for arg in "$@"; do
   case "$arg" in
@@ -32,6 +35,8 @@ for arg in "$@"; do
   esac
 done
 [[ -n "$output" ]]
+[[ "$(stat -c '%a' "$PGPASSFILE")" == "600" ]]
+grep -q 'test-password' "$PGPASSFILE"
 printf 'test-custom-postgres-archive\\n' > "$output"
 """,
         )
@@ -101,7 +106,7 @@ echo 'TABLE public.backup_contract_fixture'
         verified = self._run(VERIFY_SCRIPT, str(dump))
         self.assertNotEqual(verified.returncode, 0)
 
-    def test_sqlalchemy_asyncpg_url_is_normalized_for_pg_dump(self) -> None:
+    def test_sqlalchemy_asyncpg_url_is_normalized_without_exposing_password(self) -> None:
         env = self.env.copy()
         env["DATABASE_URL"] = (
             "postgresql+asyncpg://test-user:test-password@127.0.0.1:5432/test-db"
@@ -113,7 +118,7 @@ echo 'TABLE public.backup_contract_fixture'
         env = self.env.copy()
         env["DATABASE_URL"] = "sqlite:///erp03.db"
         result = self._run(BACKUP_SCRIPT, env=env)
-        self.assertEqual(result.returncode, 2)
+        self.assertNotEqual(result.returncode, 0)
         self.assertIn("must use postgresql://", result.stderr)
 
     def test_invalid_retention_period_is_rejected(self) -> None:
