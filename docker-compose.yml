@@ -91,6 +91,33 @@ services:
         reservations:
           memory: 256M
 
+  agent-worker:
+    image: ${ERP03_BACKEND_IMAGE:-ghcr.io/nyeinpyaesone-ui/erp03-backend:${IMAGE_TAG:-latest}}
+    build: ./ERP-BACKEND
+    command: ["python", "-m", "app.workers.operations"]
+    environment:
+      ENVIRONMENT: ${ERP03_ENVIRONMENT:-production}
+      PROCESS_ROLE: worker
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY must be set}
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set to a postgresql+asyncpg:// URL}
+      CORS_ORIGINS: ${CORS_ORIGINS:?CORS_ORIGINS must be set}
+      DATABASE_PATH: /app/.local/erp03.sqlite3
+      OPERATION_WORKER_POLL_SECONDS: ${OPERATION_WORKER_POLL_SECONDS:-1}
+      OPERATION_WORKER_HEARTBEAT_SECONDS: ${OPERATION_WORKER_HEARTBEAT_SECONDS:-30}
+      OPERATION_WORKER_STALE_SECONDS: ${OPERATION_WORKER_STALE_SECONDS:-300}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+        reservations:
+          memory: 128M
+
   frontend:
     image: ${ERP03_FRONTEND_IMAGE:-ghcr.io/nyeinpyaesone-ui/erp03-frontend:${IMAGE_TAG:-latest}}
     build:
