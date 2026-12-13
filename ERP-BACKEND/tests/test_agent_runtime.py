@@ -2,7 +2,7 @@
 import pytest
 from app.agents.runtime import AgentEventValidationError, evaluate_event
 from app.api.agents import AgentEventRequest
-from app.workers.operations import build_default_registry
+from app.workers.operations import build_default_registry, refresh_operation_queue_metrics
 from pydantic import ValidationError
 
 
@@ -66,3 +66,8 @@ def test_worker_registry_contains_only_explicit_agent_event_handler():
     registry = build_default_registry()
     assert registry.get("agent.event.evaluate") is not None
     assert registry.get("agent.event.execute_shell") is None
+
+
+@pytest.mark.asyncio
+async def test_worker_queue_metrics_refreshes_from_durable_operation_table():
+    await refresh_operation_queue_metrics()
