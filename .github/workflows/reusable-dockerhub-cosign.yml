@@ -24,10 +24,12 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      packages: write
     env:
       IMAGE_REF: ${{ inputs.image_ref }}
       DIGEST: ${{ inputs.digest }}
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME || vars.DOCKERHUB_USERNAME }}
+      COSIGN_REPOSITORY: ghcr.io/${{ github.repository_owner }}/erp03-signatures
     steps:
       - name: Validate immutable image reference and registry credentials
         shell: bash
@@ -64,19 +66,28 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME || vars.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
+      - name: Log in to GHCR for external signature storage
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Install Cosign
         uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532
         with:
           cosign-release: "v3.1.4"
 
-      - name: Sign Docker Hub image digest using legacy registry media types
+      - name: Sign Docker Hub image digest with signature stored in GHCR
         env:
           COSIGN_DOCKER_MEDIA_TYPES: "1"
+          COSIGN_REPOSITORY: ${{ env.COSIGN_REPOSITORY }}
         run: cosign sign --yes "${IMAGE_REF}@${DIGEST}"
 
-      - name: Verify Docker Hub image signature and GitHub OIDC identity
+      - name: Verify Docker Hub image signature from GHCR and GitHub OIDC identity
         env:
           COSIGN_DOCKER_MEDIA_TYPES: "1"
+          COSIGN_REPOSITORY: ${{ env.COSIGN_REPOSITORY }}
           CERTIFICATE_IDENTITY: https://github.com/${{ github.repository }}/.github/workflows/reusable-dockerhub-cosign.yml@${{ github.ref }}
         run: |
           set -Eeuo pipefail
@@ -91,10 +102,13 @@ jobs:
             echo "### Docker Hub image signing"
             echo "- Image: `$IMAGE_REF`"
             echo "- Digest: `$DIGEST`"
+            echo "- Signature store: `$COSIGN_REPOSITORY` (GHCR)"
             echo "- Registry compatibility: Cosign legacy Docker media types enabled"
             echo "- Verification: passed"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Log out from Docker Hub
+      - name: Log out from registries
         if: always()
-        run: docker logout docker.io || true
+        run: |
+          docker logout docker.io || true
+          docker logout ghcr.io || true
