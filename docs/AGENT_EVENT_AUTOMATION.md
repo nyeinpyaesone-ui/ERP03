@@ -69,9 +69,13 @@ Set `OPERATION_WORKER_POLL_SECONDS`, `OPERATION_WORKER_HEARTBEAT_SECONDS`, and
 
 ## Monitoring and operations
 
-Operation transitions are emitted through the existing operation metrics and structured
-logs. Alert on growing pending/failed counts, repeated lease loss, retry exhaustion,
-worker heartbeat failures, and queue age. Inspect operation status through the API.
+Operation transitions and retries are exported by the worker Prometheus endpoint at
+`http://agent-worker:9101/metrics` on the internal Compose network. The worker exposes
+`erp03_operation_queue_depth{state=...}` and
+`erp03_operation_oldest_pending_age_seconds` gauges, alongside operation transition and
+retry counters. The worker container healthcheck probes its local metrics endpoint.
+Alert on growing pending/failed counts, oldest-event age, repeated lease loss, retry
+exhaustion, and heartbeat failures. The API `/metrics` endpoint remains bearer-authenticated.
 Do not log event payloads, credentials, access tokens, or personal data.
 
 ## Security controls
