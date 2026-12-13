@@ -27,7 +27,7 @@ class AgentEventRequest(BaseModel):
     event_data: dict[str, Any] = Field(default_factory=dict)
 
     @model_validator(mode="after")
-    def validate_payload_size(self) -> "AgentEventRequest":
+    def validate_payload_size(self) -> AgentEventRequest:
         try:
             encoded = json.dumps(self.event_data, separators=(",", ":"), allow_nan=False)
         except (TypeError, ValueError):
