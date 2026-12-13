@@ -30,7 +30,7 @@ def upgrade() -> None:
                 "id": _PERMISSION_ID,
                 "code": "agent.events.execute",
                 "description": "Submit and inspect automated agent events",
-            }
+            },
         ],
     )
     roles = sa.table("roles", sa.column("id", GUID()), sa.column("name", sa.String(120)))
