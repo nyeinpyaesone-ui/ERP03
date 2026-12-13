@@ -37,7 +37,7 @@ trap cleanup EXIT
 python3 - "$WORK_DIR/pgpass" "$WORK_DIR/connection-uri" <<'PY'
 import os
 import sys
-from urllib.parse import unquote, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, quote, unquote, urlencode, urlsplit, urlunsplit
 
 pgpass_path, uri_path = sys.argv[1:3]
 raw_url = os.environ["DATABASE_URL"]
@@ -57,6 +57,8 @@ username = unquote(parsed.username or "")
 password = unquote(parsed.password or "")
 if not username or not database:
     raise SystemExit("DATABASE_URL must include a database username and database name")
+if any("\n" in value or "\r" in value for value in (host, database, username, password)):
+    raise SystemExit("DATABASE_URL fields must not contain newline characters")
 
 def pgpass_escape(value: str) -> str:
     return value.replace("\\", "\\\\").replace(":", "\\:")
@@ -70,9 +72,10 @@ os.chmod(pgpass_path, 0o600)
 
 host_literal = f"[{host}]" if ":" in host else host
 port_literal = f":{port}" if parsed.port else ""
-user_literal = username.replace("%", "%25").replace("@", "%40")
+query_items = parse_qsl(parsed.query, keep_blank_values=True)
+query_items = [("sslmode" if key == "ssl" else key, value) for key, value in query_items]
 safe_uri = urlunsplit(
-    ("postgresql", f"{user_literal}@{host_literal}{port_literal}", parsed.path, parsed.query, "")
+    ("postgresql", f"{quote(username, safe='')}@{host_literal}{port_literal}", parsed.path, urlencode(query_items), "")
 )
 with open(uri_path, "w", encoding="utf-8") as handle:
     handle.write(safe_uri)
