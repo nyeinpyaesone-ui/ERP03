@@ -67,9 +67,11 @@ class ReusableDockerHubCosignTests(unittest.TestCase):
         cosign = self.named("Install Cosign")
         self.assertEqual(cosign["with"]["cosign-release"], "v3.1.4")
 
-    def test_workflow_validates_digest_and_registry_before_signing(self):
+    def test_workflow_allowlists_erp03_images_and_validates_digest_before_signing(self):
         validation = self.named("Validate immutable image reference and registry credentials")
-        self.assertIn('[[ "$IMAGE_REF" == docker.io/* ]]', validation["run"])
+        self.assertIn("docker.io/$DOCKERHUB_USERNAME/erp03-backend", validation["run"])
+        self.assertIn("docker.io/$DOCKERHUB_USERNAME/erp03-frontend", validation["run"])
+        self.assertIn("Only the ERP03 backend and frontend", validation["run"])
         self.assertIn("^sha256:[a-f0-9]{64}$", validation["run"])
         self.assertIn("DOCKERHUB_TOKEN", validation["env"])
 
@@ -95,7 +97,7 @@ class ReusableDockerHubCosignTests(unittest.TestCase):
                     "./.github/workflows/reusable-dockerhub-cosign.yml",
                 )
                 self.assertEqual(caller["needs"], mirror_job)
-                self.assertEqual(caller["secrets"], "inherit")
+                self.assertNotIn("secrets", caller)
                 self.assertEqual(
                     caller["with"]["digest"],
                     "${{ needs." + mirror_job + ".outputs.digest }}",
