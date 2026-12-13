@@ -2,22 +2,7 @@
 set -Eeuo pipefail
 umask 077
 
-# Create a PostgreSQL custom-format backup using the same connection URL as the
-# application. The URL is passed to libpq but is never printed or persisted.
 : "${DATABASE_URL:?DATABASE_URL must be set to the PostgreSQL connection URL}"
-
-# SQLAlchemy's async driver suffix is not understood by PostgreSQL CLI tools.
-PG_DUMP_DATABASE_URL="$DATABASE_URL"
-case "$PG_DUMP_DATABASE_URL" in
-  postgresql+asyncpg://*)
-    PG_DUMP_DATABASE_URL="postgresql://${PG_DUMP_DATABASE_URL#postgresql+asyncpg://}"
-    ;;
-  postgresql://*) ;;
-  *)
-    echo "DATABASE_URL must use postgresql:// or postgresql+asyncpg://" >&2
-    exit 2
-    ;;
-esac
 
 BACKUP_DIR="${BACKUP_DIR:-/data/backups}"
 BACKUP_RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-7}"
@@ -27,7 +12,7 @@ if [[ ! "$BACKUP_RETENTION_DAYS" =~ ^[0-9]+$ ]]; then
   exit 2
 fi
 
-for command in pg_dump pg_restore sha256sum find mktemp; do
+for command in pg_dump pg_restore sha256sum find mktemp python3; do
   command -v "$command" >/dev/null 2>&1 || {
     echo "Required command not found: $command" >&2
     exit 127
@@ -40,13 +25,64 @@ chmod 700 "$BACKUP_DIR"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 BACKUP_NAME="erp03-${STAMP}-${BASHPID}.dump"
 BACKUP_PATH="$BACKUP_DIR/$BACKUP_NAME"
-CHECKSUM_PATH="${BACKUP_PATH}.sha256"
 WORK_DIR="$(mktemp -d "$BACKUP_DIR/.erp03-backup.XXXXXX")"
 
 cleanup() {
   rm -rf -- "$WORK_DIR"
 }
 trap cleanup EXIT
+
+# Parse the SQLAlchemy/libpq URL into a protected .pgpass file and a sanitized
+# URI. The database password is never placed in pg_dump's command-line args.
+python3 - "$WORK_DIR/pgpass" "$WORK_DIR/connection-uri" <<'PY'
+import os
+import sys
+from urllib.parse import unquote, urlsplit, urlunsplit
+
+pgpass_path, uri_path = sys.argv[1:3]
+raw_url = os.environ["DATABASE_URL"]
+parsed = urlsplit(raw_url)
+
+if parsed.scheme not in {"postgresql", "postgresql+asyncpg"}:
+    raise SystemExit("DATABASE_URL must use postgresql:// or postgresql+asyncpg://")
+if not parsed.hostname or not parsed.path or parsed.path == "/":
+    raise SystemExit("DATABASE_URL must include a database host and database name")
+if parsed.fragment:
+    raise SystemExit("DATABASE_URL must not contain a URL fragment")
+
+host = parsed.hostname
+port = parsed.port or 5432
+database = unquote(parsed.path.lstrip("/"))
+username = unquote(parsed.username or "")
+password = unquote(parsed.password or "")
+if not username or not database:
+    raise SystemExit("DATABASE_URL must include a database username and database name")
+
+def pgpass_escape(value: str) -> str:
+    return value.replace("\\", "\\\\").replace(":", "\\:")
+
+pgpass_line = ":".join(
+    pgpass_escape(value) for value in (host, str(port), database, username, password)
+)
+with open(pgpass_path, "w", encoding="utf-8") as handle:
+    handle.write(pgpass_line + "\n")
+os.chmod(pgpass_path, 0o600)
+
+host_literal = f"[{host}]" if ":" in host else host
+port_literal = f":{port}" if parsed.port else ""
+user_literal = username.replace("%", "%25").replace("@", "%40")
+safe_uri = urlunsplit(
+    ("postgresql", f"{user_literal}@{host_literal}{port_literal}", parsed.path, parsed.query, "")
+)
+with open(uri_path, "w", encoding="utf-8") as handle:
+    handle.write(safe_uri)
+os.chmod(uri_path, 0o600)
+PY
+
+# Do not pass the original credential-bearing URL to PostgreSQL child processes.
+unset DATABASE_URL
+export PGPASSFILE="$WORK_DIR/pgpass"
+PG_DUMP_DATABASE_URL="$(< "$WORK_DIR/connection-uri")"
 
 DUMP_TMP="$WORK_DIR/$BACKUP_NAME"
 CHECKSUM_TMP="$WORK_DIR/${BACKUP_NAME}.sha256"
@@ -64,7 +100,7 @@ chmod 600 "$DUMP_TMP" "$CHECKSUM_TMP"
 
 # Publish only after the dump, archive listing and checksum all succeed.
 mv -- "$DUMP_TMP" "$BACKUP_PATH"
-mv -- "$CHECKSUM_TMP" "$CHECKSUM_PATH"
+mv -- "$CHECKSUM_TMP" "$BACKUP_PATH.sha256"
 
 printf 'Backup published: %s\n' "$BACKUP_PATH"
 printf 'Backup size: %s\n' "$(du -h "$BACKUP_PATH" | cut -f1)"
