@@ -109,7 +109,7 @@ echo 'TABLE public.backup_contract_fixture'
     def test_sqlalchemy_asyncpg_url_is_normalized_without_exposing_password(self) -> None:
         env = self.env.copy()
         env["DATABASE_URL"] = (
-            "postgresql+asyncpg://test-user:test-password@127.0.0.1:5432/test-db"
+            "postgresql+asyncpg://test-user:test-password@127.0.0.1:5432/test-db?ssl=require"
         )
         result = self._run(BACKUP_SCRIPT, env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
