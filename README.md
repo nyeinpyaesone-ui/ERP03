@@ -141,6 +141,7 @@ Provision runtime secrets outside Git before applying any environment. The place
 - [Configuration & Credentials Setup](CONFIGURATION_SETUP.md)
 - [Deployment Runbook](docs/DEPLOY_RUNBOOK.md)
 - [Database Backup and Restore](docs/DB_BACKUP_RESTORE.md)
+- [GitHub and Deployment Admin Remediation](docs/GITHUB_DEPLOYMENT_REMEDIATION.md)
 - [Production Readiness Matrix](docs/PRODUCTION_READINESS_MATRIX.md)
 - [Remediation Tracker](docs/REMAINING_TASKS.md)
 - [Security Policy](SECURITY.md)
