@@ -1,6 +1,7 @@
 """Unit tests for safe, deterministic ERP agent event policies."""
-from pydantic import ValidationError
 import pytest
+
+from pydantic import ValidationError
 
 from app.agents.runtime import AgentEventValidationError, evaluate_event
 from app.api.agents import AgentEventRequest
