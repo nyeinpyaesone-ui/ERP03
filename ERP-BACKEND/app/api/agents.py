@@ -68,8 +68,8 @@ def _tenant_ids(claims: dict) -> tuple[UUID, UUID | None]:
 async def submit_agent_event(
     payload: AgentEventRequest,
     claims: Claims,
-    x_idempotency_key: str = Header(alias="X-Idempotency-Key", min_length=8, max_length=128),
     request: Request,
+    x_idempotency_key: str = Header(alias="X-Idempotency-Key", min_length=8, max_length=128),
     session: AsyncSession = Depends(get_db_session),
     _auth: dict = Depends(permission_dependency("agent.events.execute")),
 ) -> AgentEventAccepted:
