@@ -11,11 +11,11 @@ This matrix records repository configuration and the latest observed evidence. A
 | Container | Frontend container workflow run #283 completed; PR event skipped registry login, publish and manifest verification | VALIDATION ONLY |
 | Policy enforcement | Runs #43718798829 (#274), #43718901834 (#275), #43716474195 (#272), #43718634191 (#273), and #43711026050 (#271) ended startup_failure; zero jobs and no job logs | BLOCKED / UNRESOLVED |
 | Infrastructure validation | Issue #268 records main run #43303393662 / check suite #117266055628 failing before job creation | BLOCKED / UNRESOLVED |
-| Main branch ruleset | Active ruleset #26804940 requires one independent approval, latest-push approval, resolved threads, linear history and deployments to copilot + Docker01; required status-check list is empty; administrator role has always-bypass | CONFIGURED WITH GAPS |
+| Main branch rulesets | Ruleset #26804940 and duplicate #29429960 both target `main` but are disabled; primary ruleset has stale required-check contexts; duplicate has no required checks, requires `copilot`/`Docker01`, and grants always-bypass | NOT ENFORCED |
 | Staging deployment | .github/workflows/deploy-staging.yml deploys immutable GHCR digests over SSH + Docker Compose using environment staging; required-deployment names in main ruleset differ | NOT QUALIFIED |
 | Backend publishing | .github/workflows/docker-publish.yml: GHCR, AMD64 + ARM64, SBOM, provenance, Cosign sign/verify configured | CONFIGURED; live publish evidence required |
 | Frontend publishing | .github/workflows/container.yml: GHCR, AMD64 + ARM64, SBOM and provenance configured; no Cosign step observed | CONFIGURED; signing gap |
-| Kubernetes image sources | Production and staging overlays still reference Docker Hub; production digest values remain placeholders | BLOCKED |
+| Kubernetes image sources | Production and staging overlays reference GHCR; production overlay still contains placeholder immutable digests | PARTIAL / BLOCKED |
 | Database protection | ERP03 Alembic migration chain exists in repository; connected Supabase erp03 project has no application tables or migration records | NOT CONNECTED / NOT QUALIFIED |
 | Supabase security | rls_auto_enable() execution revoked from anon/authenticated/PUBLIC; ensure_rls event trigger preserved; security advisor returned no lints | VERIFIED for observed finding |
 | Transaction integrity | Issue #222 remains open; journal acceptance is not proof of domain commit; domain-level idempotency/reconciliation acceptance criteria remain | BLOCKED |
@@ -51,3 +51,16 @@ The connected Supabase project ref gtnhalgelambuzajwuqi is healthy but has zero 
 - A migration file existing in Git is not proof it was applied to production.
 - A journal row or accepted operation is not proof that invoice, payment or stock mutation committed.
 - Never use placeholder digests in a production deployment.
+
+
+## Current GitHub integration inspection — 2026-12-14
+
+- PR #377 adds PostgreSQL custom-format backup/verification, credential isolation through a mode-0600 temporary pgpass file, six contract tests, CI execution, and a restore runbook. The contract tests were run locally and passed 6/6; they use stubbed PostgreSQL client binaries and do not prove a live restore.
+- The current main ruleset #26804940 is disabled. Its configured status-check contexts require reconciliation against emitted check-run names before activation.
+- Duplicate main ruleset #29429960 is also disabled, has no required status checks, requires deployment environments copilot and Docker01, and allows always-bypass for repository role. Do not enable it as configured.
+- PR #377 has nine Actions workflow runs ending startup_failure with zero jobs created. CodeQL analysis completed successfully. This is pre-job startup evidence, not a failing unit-test report.
+- Vercel reports Account is blocked for the PR commit. This requires Vercel account-owner resolution; repository code cannot unblock the account.
+- Supabase Preview is skipped because preview branches are disabled in project integration settings.
+- Production remains NOT QUALIFIED: Kubernetes image digests are placeholders, cloud provider/region and remote state are not selected, and encrypted scheduled backups plus a live restore drill are not evidenced.
+
+See [GitHub and Deployment Admin Remediation](GITHUB_DEPLOYMENT_REMEDIATION.md) for the exact owner actions.

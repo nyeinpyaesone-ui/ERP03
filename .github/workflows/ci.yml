@@ -260,3 +260,6 @@ jobs:
         run: cosign version | grep -F "v3.1.4"
       - name: Validate workflow contracts
         run: python -m unittest discover -s tests -p "test_*_contracts.py" -v
+      - name: Test PostgreSQL backup script contracts
+        working-directory: ${{ github.workspace }}
+        run: python -m unittest discover -s tests -p "test_backup_scripts.py" -v
