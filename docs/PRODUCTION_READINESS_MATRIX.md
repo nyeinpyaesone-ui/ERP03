@@ -11,11 +11,11 @@ This matrix records repository configuration and the latest observed evidence. A
 | Container | Frontend container workflow run #283 completed; PR event skipped registry login, publish and manifest verification | VALIDATION ONLY |
 | Policy enforcement | Runs #43718798829 (#274), #43718901834 (#275), #43716474195 (#272), #43718634191 (#273), and #43711026050 (#271) ended startup_failure; zero jobs and no job logs | BLOCKED / UNRESOLVED |
 | Infrastructure validation | Issue #268 records main run #43303393662 / check suite #117266055628 failing before job creation | BLOCKED / UNRESOLVED |
-| Main branch ruleset | Active ruleset #26804940 requires one independent approval, latest-push approval, resolved threads, linear history and deployments to copilot + Docker01; required status-check list is empty; administrator role has always-bypass | CONFIGURED WITH GAPS |
+| Main branch rulesets | Ruleset #26804940 and duplicate #29429960 both target `main` but are disabled; primary ruleset has stale required-check contexts; duplicate has no required checks, requires `copilot`/`Docker01`, and grants always-bypass | NOT ENFORCED |
 | Staging deployment | .github/workflows/deploy-staging.yml deploys immutable GHCR digests over SSH + Docker Compose using environment staging; required-deployment names in main ruleset differ | NOT QUALIFIED |
 | Backend publishing | .github/workflows/docker-publish.yml: GHCR, AMD64 + ARM64, SBOM, provenance, Cosign sign/verify configured | CONFIGURED; live publish evidence required |
 | Frontend publishing | .github/workflows/container.yml: GHCR, AMD64 + ARM64, SBOM and provenance configured; no Cosign step observed | CONFIGURED; signing gap |
-| Kubernetes image sources | Production and staging overlays still reference Docker Hub; production digest values remain placeholders | BLOCKED |
+| Kubernetes image sources | Production and staging overlays reference GHCR; production overlay still contains placeholder immutable digests | PARTIAL / BLOCKED |
 | Database protection | ERP03 Alembic migration chain exists in repository; connected Supabase erp03 project has no application tables or migration records | NOT CONNECTED / NOT QUALIFIED |
 | Supabase security | rls_auto_enable() execution revoked from anon/authenticated/PUBLIC; ensure_rls event trigger preserved; security advisor returned no lints | VERIFIED for observed finding |
 | Transaction integrity | Issue #222 remains open; journal acceptance is not proof of domain commit; domain-level idempotency/reconciliation acceptance criteria remain | BLOCKED |
