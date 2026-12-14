@@ -1,8 +1,8 @@
-fastapi==0.165.0
+fastapi==0.167.0
 redis==8.2.0
-uvicorn[standard]==0.55.0
-pydantic-settings==2.16.3
-sqlalchemy[asyncio]==2.1.9
+uvicorn[standard]==0.56.0
+pydantic-settings==2.16.4
+sqlalchemy[asyncio]==2.1.10
 asyncpg==0.32.0
 alembic==1.20.1
 argon2-cffi==25.1.0
