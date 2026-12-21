@@ -1,9 +1,9 @@
-ruff==0.17.6
+ruff==0.17.8
 typesafe==0.9.1
 pytest==9.2.0
 pytest-asyncio==1.5.0
 pytest-cov==7.1.0
-mypy==2.4.1
+mypy==2.5.0
 fakeredis==2.41.0
 httpx==0.29.0
-black==26.10.1
+black==26.12.0
